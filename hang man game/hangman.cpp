@@ -66,6 +66,30 @@ string hideWord(const string &word)
     return hidden;
 }
 
+bool isInWord(const string &word, char guess)
+{
+    for (char letter : word)
+    {
+        if (letter == guess)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void revealLetters(string &hidden, const string &word, char guess)
+{
+    for (size_t i = 0; i < word.length(); i++)
+    {
+        if (word[i] == guess)
+        {
+            hidden[i] = guess;
+        }
+    }
+}
+
 int main()
 {
     vector<string> words = {"cat", "dog", "hat", "sun", "game", "code"};
@@ -73,10 +97,42 @@ int main()
 
     string word = words[rand() % words.size()];
     string hidden = hideWord(word);
+    int wrongGuesses = 0;
 
-    display(0);
     cout << "Welcome to Hangman!\n";
-    cout << "Word: " << hidden << "\n";
+
+    while (wrongGuesses < 6 && hidden != word)
+    {
+        display(wrongGuesses);
+        cout << "Word: " << hidden << "\n";
+        cout << "Wrong guesses: " << wrongGuesses << " of 6\n";
+        cout << "Enter a letter: ";
+
+        char guess;
+        cin >> guess;
+
+        if (isInWord(word, guess))
+        {
+            revealLetters(hidden, word, guess);
+            cout << "Correct!\n";
+        }
+        else
+        {
+            wrongGuesses++;
+            cout << "Wrong guess!\n";
+        }
+    }
+
+    display(wrongGuesses);
+
+    if (hidden == word)
+    {
+        cout << "You won! The word was " << word << "\n";
+    }
+    else
+    {
+        cout << "You lost! The word was " << word << "\n";
+    }
 
     return 0;
 }
