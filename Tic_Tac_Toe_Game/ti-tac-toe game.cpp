@@ -1,4 +1,5 @@
 #include <iostream>
+#include <limits>
 
 using namespace std;
 
@@ -18,8 +19,73 @@ void printBoard()
     cout << "\n";
 }
 
+int getSlot(char mark)
+{
+    int slot = 0;
+
+    while (true)
+    {
+        cout << "Player " << mark << ", choose a slot (1-9): ";
+
+        if (!(cin >> slot))
+        {
+            if (cin.eof())
+            {
+                return -1;
+            }
+
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Please enter a number.\n";
+            continue;
+        }
+
+        if (slot < 1 || slot > 9)
+        {
+            cout << "Choose a number from 1 to 9.\n";
+            continue;
+        }
+
+        int row = (slot - 1) / 3;
+        int column = (slot - 1) % 3;
+
+        if (board[row][column] == 'X' || board[row][column] == 'O')
+        {
+            cout << "That slot is already taken.\n";
+            continue;
+        }
+
+        return slot;
+    }
+}
+
+void placeMark(int slot, char mark)
+{
+    int row = (slot - 1) / 3;
+    int column = (slot - 1) % 3;
+    board[row][column] = mark;
+}
+
 int main()
 {
+    char currentMark = 'X';
+
     printBoard();
+
+    for (int turn = 0; turn < 9; turn++)
+    {
+        int slot = getSlot(currentMark);
+
+        if (slot == -1)
+        {
+            return 0;
+        }
+
+        placeMark(slot, currentMark);
+        printBoard();
+
+        currentMark = (currentMark == 'X') ? 'O' : 'X';
+    }
+
     return 0;
 }
