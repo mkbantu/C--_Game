@@ -1,3 +1,4 @@
+#include <cctype>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -6,6 +7,9 @@
 
 using namespace std;
 
+const int maxWrongGuesses = 6;
+
+// Draw the gallows and add one body part for each wrong guess.
 void display(int wrongGuesses)
 {
     cout << "\n  +---+\n"
@@ -54,6 +58,7 @@ void display(int wrongGuesses)
             "=========\n";
 }
 
+// Replace every letter of the secret word with an underscore.
 string hideWord(const string &word)
 {
     string hidden;
@@ -66,6 +71,18 @@ string hideWord(const string &word)
     return hidden;
 }
 
+// Print the hidden word with a space after each character.
+void printWord(const string &word)
+{
+    for (char letter : word)
+    {
+        cout << letter << ' ';
+    }
+
+    cout << "\n";
+}
+
+// Return true when the guessed letter appears somewhere in the word.
 bool isInWord(const string &word, char guess)
 {
     for (char letter : word)
@@ -79,6 +96,7 @@ bool isInWord(const string &word, char guess)
     return false;
 }
 
+// Fill in every position where the guessed letter belongs.
 void revealLetters(string &hidden, const string &word, char guess)
 {
     for (size_t i = 0; i < word.length(); i++)
@@ -92,24 +110,59 @@ void revealLetters(string &hidden, const string &word, char guess)
 
 int main()
 {
-    vector<string> words = {"cat", "dog", "hat", "sun", "game", "code"};
+    vector<string> words = {"cat", "dog", "hat", "sun", "game", "code", "teacher"};
     srand(static_cast<unsigned int>(time(nullptr)));
 
     string word = words[rand() % words.size()];
     string hidden = hideWord(word);
+    string guessed;
+    string wrongLetters;
     int wrongGuesses = 0;
 
     cout << "Welcome to Hangman!\n";
 
-    while (wrongGuesses < 6 && hidden != word)
+    while (wrongGuesses < maxWrongGuesses && hidden != word)
     {
         display(wrongGuesses);
-        cout << "Word: " << hidden << "\n";
-        cout << "Wrong guesses: " << wrongGuesses << " of 6\n";
-        cout << "Enter a letter: ";
+        cout << "Word: ";
+        printWord(hidden);
+
+        cout << "Incorrect Guesses: ";
+        if (wrongLetters.empty())
+        {
+            cout << "none";
+        }
+        else
+        {
+            cout << wrongLetters;
+        }
+        cout << "\n";
+
+        cout << "Guesses Left: " << maxWrongGuesses - wrongGuesses << "\n";
+        cout << "Guess a letter: ";
 
         char guess;
-        cin >> guess;
+
+        if (!(cin >> guess))
+        {
+            return 0;
+        }
+
+        guess = static_cast<char>(tolower(static_cast<unsigned char>(guess)));
+
+        if (!isalpha(static_cast<unsigned char>(guess)))
+        {
+            cout << "Please enter a single letter.\n";
+            continue;
+        }
+
+        if (guessed.find(guess) != string::npos)
+        {
+            cout << "You already guessed that letter.\n";
+            continue;
+        }
+
+        guessed += guess;
 
         if (isInWord(word, guess))
         {
@@ -119,6 +172,13 @@ int main()
         else
         {
             wrongGuesses++;
+
+            if (!wrongLetters.empty())
+            {
+                wrongLetters += ", ";
+            }
+
+            wrongLetters += guess;
             cout << "Wrong guess!\n";
         }
     }
@@ -127,11 +187,11 @@ int main()
 
     if (hidden == word)
     {
-        cout << "You won! The word was " << word << "\n";
+        cout << "Congratulations! You guessed the word \"" << word << "\" correctly!\n";
     }
     else
     {
-        cout << "You lost! The word was " << word << "\n";
+        cout << "You lost! The correct word was \"" << word << "\".\n";
     }
 
     return 0;
