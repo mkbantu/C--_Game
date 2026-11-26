@@ -66,6 +66,24 @@ void placeMark(int slot, char mark)
     board[row][column] = mark;
 }
 
+bool hasWon(char mark)
+{
+    for (int i = 0; i < 3; i++)
+    {
+        if (board[i][0] == mark && board[i][1] == mark && board[i][2] == mark)
+        {
+            return true;
+        }
+
+        if (board[0][i] == mark && board[1][i] == mark && board[2][i] == mark)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 int main()
 {
     char currentMark = 'X';
@@ -83,6 +101,12 @@ int main()
 
         placeMark(slot, currentMark);
         printBoard();
+
+        if (hasWon(currentMark))
+        {
+            cout << "Player " << currentMark << " wins!\n";
+            return 0;
+        }
 
         currentMark = (currentMark == 'X') ? 'O' : 'X';
     }
