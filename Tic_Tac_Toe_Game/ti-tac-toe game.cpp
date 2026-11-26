@@ -5,6 +5,7 @@ using namespace std;
 
 char board[3][3] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '9'}};
 
+// Display the board and the lines that separate the cells.
 void printBoard()
 {
     cout << "\n";
@@ -19,6 +20,21 @@ void printBoard()
     cout << "\n";
 }
 
+// Put the numbers 1 to 9 back into the board before a new round.
+void resetBoard()
+{
+    char slot = '1';
+    for (int row = 0; row < 3; row++)
+    {
+        for (int column = 0; column < 3; column++)
+        {
+            board[row][column] = slot++;
+        }
+    }
+}
+
+// Keep asking until the player chooses a valid, empty slot.
+// A return value of -1 means the player closed the input.
 int getSlot(char mark)
 {
     int slot = 0;
@@ -59,6 +75,7 @@ int getSlot(char mark)
     }
 }
 
+// Turn a slot number into row and column indexes, then store the mark.
 void placeMark(int slot, char mark)
 {
     int row = (slot - 1) / 3;
@@ -66,6 +83,7 @@ void placeMark(int slot, char mark)
     board[row][column] = mark;
 }
 
+// Check every row, column, and diagonal for three matching marks.
 bool hasWon(char mark)
 {
     for (int i = 0; i < 3; i++)
@@ -94,6 +112,7 @@ bool hasWon(char mark)
     return false;
 }
 
+// The board is full when no cell still holds a number.
 bool isFull()
 {
     for (int row = 0; row < 3; row++)
@@ -110,37 +129,54 @@ bool isFull()
     return true;
 }
 
+// Ask the players if they want to play another game.
+bool wantsReplay()
+{
+    char answer = 'n';
+    cout << "Play again? (y/n): ";
+    cin >> answer;
+    return answer == 'y' || answer == 'Y';
+}
+
 int main()
 {
-    char currentMark = 'X';
-
-    printBoard();
-
-    for (int turn = 0; turn < 9; turn++)
+    while (true)
     {
-        int slot = getSlot(currentMark);
-
-        if (slot == -1)
-        {
-            return 0;
-        }
-
-        placeMark(slot, currentMark);
+        resetBoard();
+        char currentMark = 'X';
         printBoard();
 
-        if (hasWon(currentMark))
+        for (int turn = 0; turn < 9; turn++)
         {
-            cout << "Player " << currentMark << " wins!\n";
-            return 0;
+            int slot = getSlot(currentMark);
+
+            if (slot == -1)
+            {
+                return 0;
+            }
+
+            placeMark(slot, currentMark);
+            printBoard();
+
+            if (hasWon(currentMark))
+            {
+                cout << "Player " << currentMark << " wins!\n";
+                break;
+            }
+
+            if (isFull())
+            {
+                cout << "It's a draw!\n";
+                break;
+            }
+
+            currentMark = (currentMark == 'X') ? 'O' : 'X';
         }
 
-        if (isFull())
+        if (!wantsReplay())
         {
-            cout << "It's a draw!\n";
-            return 0;
+            break;
         }
-
-        currentMark = (currentMark == 'X') ? 'O' : 'X';
     }
 
     return 0;
