@@ -1,4 +1,5 @@
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -8,6 +9,23 @@ using namespace std;
 
 const string marker = "[SIMULATED_VIRUS_MARKER]";
 const string backupExtension = ".bak";
+
+// Return true when the marker has been found in the file.
+bool containsMarker(const fs::path &file)
+{
+    ifstream input(file);
+    string line;
+
+    while (getline(input, line))
+    {
+        if (line.find(marker) != string::npos)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 int main(int argc, char *argv[])
 {
@@ -25,18 +43,29 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    int textFiles = 0;
+    int marked = 0;
+    int clean = 0;
 
     for (const auto &entry : fs::recursive_directory_iterator(root))
     {
-        if (entry.is_regular_file() && entry.path().extension() == ".txt")
+        if (!entry.is_regular_file() || entry.path().extension() != ".txt")
         {
-            textFiles++;
+            continue;
+        }
+
+        if (containsMarker(entry.path()))
+        {
+            cout << "Marked: " << entry.path() << "\n";
+            marked++;
+        }
+        else
+        {
+            clean++;
         }
     }
 
-    cout << "Scanning folder: " << root << "\n";
-    cout << "Text files found: " << textFiles << "\n";
+    cout << "Marked files: " << marked << "\n";
+    cout << "Clean files: " << clean << "\n";
 
     return 0;
 }
