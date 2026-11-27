@@ -27,6 +27,21 @@ bool containsMarker(const fs::path &file)
     return false;
 }
 
+// Copy the backup over the marked file, then remove the backup.
+void restoreFile(const fs::path &file)
+{
+    fs::path backup = file;
+    backup += backupExtension;
+
+    ifstream saved(backup, ios::binary);
+    ofstream original(file, ios::binary);
+    original << saved.rdbuf();
+
+    fs::remove(backup);
+
+    cout << "Restored: " << file << "\n";
+}
+
 int main(int argc, char *argv[])
 {
     if (argc != 2)
@@ -43,7 +58,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    int marked = 0;
+    int cleaned = 0;
     int clean = 0;
 
     for (const auto &entry : fs::recursive_directory_iterator(root))
@@ -55,8 +70,18 @@ int main(int argc, char *argv[])
 
         if (containsMarker(entry.path()))
         {
-            cout << "Marked: " << entry.path() << "\n";
-            marked++;
+            fs::path backup = entry.path();
+            backup += backupExtension;
+
+            if (fs::exists(backup))
+            {
+                restoreFile(entry.path());
+                cleaned++;
+            }
+            else
+            {
+                cout << "Marked but no backup: " << entry.path() << "\n";
+            }
         }
         else
         {
@@ -64,8 +89,8 @@ int main(int argc, char *argv[])
         }
     }
 
-    cout << "Marked files: " << marked << "\n";
-    cout << "Clean files: " << clean << "\n";
+    cout << "Files cleaned: " << cleaned << "\n";
+    cout << "Files already clean: " << clean << "\n";
 
     return 0;
 }
