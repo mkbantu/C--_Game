@@ -58,6 +58,8 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    cout << "Scanning folder: " << root << "\n\n";
+
     int cleaned = 0;
     int clean = 0;
 
@@ -89,7 +91,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    cout << "Files cleaned: " << cleaned << "\n";
+    cout << "\nFiles cleaned: " << cleaned << "\n";
     cout << "Files already clean: " << clean << "\n";
 
     return 0;
