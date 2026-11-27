@@ -41,6 +41,7 @@ void infectFile(const fs::path &file)
     output << marker << "\n";
 
     cout << "Infected: " << file << "\n";
+    cout << "Backup:   " << backup << "\n";
 }
 
 int main(int argc, char *argv[])
@@ -59,8 +60,11 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    cout << "Simulating infection inside: " << root << "\n";
+    cout << "Only .txt files in this folder tree are changed.\n\n";
+
     int infected = 0;
-    int alreadyMarked = 0;
+    int alreadyInfected = 0;
 
     for (const auto &entry : fs::recursive_directory_iterator(root))
     {
@@ -68,7 +72,8 @@ int main(int argc, char *argv[])
         {
             if (containsMarker(entry.path()))
             {
-                alreadyMarked++;
+                cout << "Already marked: " << entry.path() << "\n";
+                alreadyInfected++;
             }
             else
             {
@@ -78,8 +83,8 @@ int main(int argc, char *argv[])
         }
     }
 
-    cout << "New infections: " << infected << "\n";
-    cout << "Already marked: " << alreadyMarked << "\n";
+    cout << "\nNew infections: " << infected << "\n";
+    cout << "Already marked: " << alreadyInfected << "\n";
 
     return 0;
 }
