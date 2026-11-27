@@ -27,6 +27,22 @@ bool containsMarker(const fs::path &file)
     return false;
 }
 
+// Save the original file, then append the marker to it.
+void infectFile(const fs::path &file)
+{
+    fs::path backup = file;
+    backup += backupExtension;
+
+    ifstream original(file, ios::binary);
+    ofstream saved(backup, ios::binary);
+    saved << original.rdbuf();
+
+    ofstream output(file, ios::app);
+    output << marker << "\n";
+
+    cout << "Infected: " << file << "\n";
+}
+
 int main(int argc, char *argv[])
 {
     if (argc != 2)
@@ -43,6 +59,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    int infected = 0;
     int alreadyMarked = 0;
 
     for (const auto &entry : fs::recursive_directory_iterator(root))
@@ -53,9 +70,15 @@ int main(int argc, char *argv[])
             {
                 alreadyMarked++;
             }
+            else
+            {
+                infectFile(entry.path());
+                infected++;
+            }
         }
     }
 
+    cout << "New infections: " << infected << "\n";
     cout << "Already marked: " << alreadyMarked << "\n";
 
     return 0;
