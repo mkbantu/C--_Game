@@ -1,4 +1,5 @@
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -8,6 +9,23 @@ using namespace std;
 
 const string marker = "[SIMULATED_VIRUS_MARKER]";
 const string backupExtension = ".bak";
+
+// Return true when the marker has already been written into the file.
+bool containsMarker(const fs::path &file)
+{
+    ifstream input(file);
+    string line;
+
+    while (getline(input, line))
+    {
+        if (line.find(marker) != string::npos)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 int main(int argc, char *argv[])
 {
@@ -25,7 +43,20 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    cout << "Simulating infection inside: " << root << "\n";
+    int alreadyMarked = 0;
+
+    for (const auto &entry : fs::recursive_directory_iterator(root))
+    {
+        if (entry.is_regular_file() && entry.path().extension() == ".txt")
+        {
+            if (containsMarker(entry.path()))
+            {
+                alreadyMarked++;
+            }
+        }
+    }
+
+    cout << "Already marked: " << alreadyMarked << "\n";
 
     return 0;
 }
