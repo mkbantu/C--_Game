@@ -1,183 +1,211 @@
 #include <iostream>
-#include <limits>
-
+#include <cstdlib>//this library helps to enable function system("cls") which helps to clear the console screen before displaying the updated game's board
 using namespace std;
 
-char board[3][3] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '9'}};
+class Tgame{
 
-// Display the board and the lines that separate the cells.
-void printBoard()
-{
-    cout << "\n";
-    for (int row = 0; row < 3; row++)
-    {
-        cout << " " << board[row][0] << " | " << board[row][1] << " | " << board[row][2] << " \n";
-        if (row < 2)
-        {
-            cout << "---+---+---\n";
-        }
-    }
-    cout << "\n";
-}
+    private:
+        char board[3][3];
 
-// Put the numbers 1 to 9 back into the board before a new round.
-void resetBoard()
-{
-    char slot = '1';
-    for (int row = 0; row < 3; row++)
-    {
-        for (int column = 0; column < 3; column++)
-        {
-            board[row][column] = slot++;
-        }
-    }
-}
-
-// Keep asking until the player chooses a valid, empty slot.
-// A return value of -1 means the player closed the input.
-int getSlot(char mark)
-{
-    int slot = 0;
-
-    while (true)
-    {
-        cout << "Player " << mark << ", choose a slot (1-9): ";
-
-        if (!(cin >> slot))
-        {
-            if (cin.eof())
-            {
-                return -1;
-            }
-
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "Please enter a number.\n";
-            continue;
-        }
-
-        if (slot < 1 || slot > 9)
-        {
-            cout << "Choose a number from 1 to 9.\n";
-            continue;
-        }
-
-        int row = (slot - 1) / 3;
-        int column = (slot - 1) % 3;
-
-        if (board[row][column] == 'X' || board[row][column] == 'O')
-        {
-            cout << "That slot is already taken.\n";
-            continue;
-        }
-
-        return slot;
-    }
-}
-
-// Turn a slot number into row and column indexes, then store the mark.
-void placeMark(int slot, char mark)
-{
-    int row = (slot - 1) / 3;
-    int column = (slot - 1) % 3;
-    board[row][column] = mark;
-}
-
-// Check every row, column, and diagonal for three matching marks.
-bool hasWon(char mark)
-{
-    for (int i = 0; i < 3; i++)
-    {
-        if (board[i][0] == mark && board[i][1] == mark && board[i][2] == mark)
-        {
-            return true;
-        }
-
-        if (board[0][i] == mark && board[1][i] == mark && board[2][i] == mark)
-        {
-            return true;
-        }
-    }
-
-    if (board[0][0] == mark && board[1][1] == mark && board[2][2] == mark)
-    {
-        return true;
-    }
-
-    if (board[0][2] == mark && board[1][1] == mark && board[2][0] == mark)
-    {
-        return true;
-    }
-
-    return false;
-}
-
-// The board is full when no cell still holds a number.
-bool isFull()
-{
-    for (int row = 0; row < 3; row++)
-    {
-        for (int column = 0; column < 3; column++)
-        {
-            if (board[row][column] != 'X' && board[row][column] != 'O')
-            {
-                return false;
+    public:
+    	//first function to initialize a board
+        void initializeBoard(){
+            char numbers[3][3] = {
+                {'1', '2', '3'},
+                {'4', '5', '6'},
+                {'7', '8', '9'}
+            };
+            
+            for(int i = 0; i < 3; i++){
+                for(int j = 0; j < 3; j++){
+                    board[i][j] = numbers[i][j];
+                }
             }
         }
-    }
-
-    return true;
-}
-
-// Ask the players if they want to play another game.
-bool wantsReplay()
-{
-    char answer = 'n';
-    cout << "Play again? (y/n): ";
-    cin >> answer;
-    return answer == 'y' || answer == 'Y';
-}
-
-int main()
-{
-    while (true)
-    {
-        resetBoard();
-        char currentMark = 'X';
-        printBoard();
-
-        for (int turn = 0; turn < 9; turn++)
-        {
-            int slot = getSlot(currentMark);
-
-            if (slot == -1)
-            {
-                return 0;
+        //second function to display board on screen
+        void displayBoard(){
+            cout << endl;
+            for(int i = 0; i < 3; i++){
+                for(int j = 0; j < 3; j++){
+                    cout << "  " << board[i][j];
+                    if(j < 2){
+                        cout << " |";
+                    }
+                }
+                cout << endl;
+                if(i < 2){
+                    cout << "  ---+---+---" << endl;
+                }
             }
-
-            placeMark(slot, currentMark);
-            printBoard();
-
-            if (hasWon(currentMark))
-            {
-                cout << "Player " << currentMark << " wins!\n";
-                break;
-            }
-
-            if (isFull())
-            {
-                cout << "It's a draw!\n";
-                break;
-            }
-
-            currentMark = (currentMark == 'X') ? 'O' : 'X';
         }
+        //third function for helping to play
+        void playerMove(int player){
+            int option;
+            while(true){
+                cout << "\nPlayer " << player
+                     << " choose your position: ";
+                cin >> option;
+                if(cin.fail()){//this function detect when a user enters an invalid input type
+                    cin.clear();//this resets that failed state so that the program can receive new input
 
-        if (!wantsReplay())
-        {
-            break;
+					//this removes unwanted characters remaining in the input
+					
+                    cin.ignore(1000, '\n');//1000 means to ingonre up to 1000 characters and '\n' means to stop ignoring when a new line is reached
+                    cout << "Invalid input! Enter a number.\n";
+                    continue;//this helps to tell program to continue to another iteration and skip other remaining instructions in current iteration
+                }
+                if(option < 1 || option > 9){//this helps program to detect and reject number written by user which is not included in range of 1 to 9
+                    cout << "Invalid position! Choose value between 1 and 9.\n";
+                    continue;//allows program to continue when user choose wrong number instead of being terminated
+                }
+                bool valid = true;
+				
+				//condition to substitute these values by X or O based on the user playing, if it is player 1 it will be X and O when is player 2
+                switch(option){
+                    case 1:
+                        if(board[0][0] == '1')
+                            board[0][0] = (player == 1) ? 'X' : 'O';//this checks if is player one playing and replace value by X else it replace it by O 
+                        else valid = false;//this makes the position not being choosed for another time because it has already occupied
+                        break;
+                    case 2:
+                        if(board[0][1] == '2')
+                            board[0][1] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 3:
+                        if(board[0][2] == '3')
+                            board[0][2] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 4:
+                        if(board[1][0] == '4')
+                            board[1][0] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 5:
+                        if(board[1][1] == '5')
+                            board[1][1] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 6:
+                        if(board[1][2] == '6')
+                            board[1][2] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 7:
+                        if(board[2][0] == '7')
+                            board[2][0] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 8:
+                        if(board[2][1] == '8')
+                            board[2][1] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                    case 9:
+                        if(board[2][2] == '9')
+                            board[2][2] = (player == 1) ? 'X' : 'O';
+                        else valid = false;
+                        break;
+                }
+				
+                //this condition give turn to the next player to continue playing
+                if(valid){
+                    break;
+                }
+                else{
+                    cout << "Position already occupied! Try again.\n";//message displayed when you choose the number which has been already occupied
+                }
+            }
         }
-    }
+        bool checkWinner(){
+            if(
+                (board[0][0]=='X' && board[0][1]=='X' && board[0][2]=='X') ||
+                (board[1][0]=='X' && board[1][1]=='X' && board[1][2]=='X') ||
+                (board[2][0]=='X' && board[2][1]=='X' && board[2][2]=='X') ||
+                (board[0][0]=='X' && board[1][0]=='X' && board[2][0]=='X') ||
+                (board[0][1]=='X' && board[1][1]=='X' && board[2][1]=='X') ||
+                (board[0][2]=='X' && board[1][2]=='X' && board[2][2]=='X') ||
+                (board[0][0]=='X' && board[1][1]=='X' && board[2][2]=='X') ||
+                (board[0][2]=='X' && board[1][1]=='X' && board[2][0]=='X')
+            ){
+                cout << "\nPlayer 1 wins!\n";
+                return true;
+            }
 
-    return 0;
+			//all possible ways to win the game
+            if(
+                (board[0][0]=='O' && board[0][1]=='O' && board[0][2]=='O') ||
+                (board[1][0]=='O' && board[1][1]=='O' && board[1][2]=='O') ||
+                (board[2][0]=='O' && board[2][1]=='O' && board[2][2]=='O') ||
+                (board[0][0]=='O' && board[1][0]=='O' && board[2][0]=='O') ||
+                (board[0][1]=='O' && board[1][1]=='O' && board[2][1]=='O') ||
+                (board[0][2]=='O' && board[1][2]=='O' && board[2][2]=='O') ||
+                (board[0][0]=='O' && board[1][1]=='O' && board[2][2]=='O') ||
+                (board[0][2]=='O' && board[1][1]=='O' && board[2][0]=='O')
+            ){
+                cout << "\nPlayer 2 wins!\n";
+                return true;
+            }
+            return false;
+        }
+        //fourth function for playing the game        
+        void playGame(){
+            char again; 
+            do{
+                int player = 1;
+                bool winner = false;
+
+                initializeBoard();
+
+                system("cls");//this function clears the board and display the updated one
+
+				//header for the game seems to be the titlee of the game
+                cout << "\n============================\n";
+                cout << "       TIC-TAC-TOE GAME";
+                cout << "\n============================\n";
+
+                for(int turn = 1; turn <= 9; turn++){
+                    displayBoard();
+
+                    playerMove(player);
+
+                    system("cls");
+
+                    cout << "\n============================\n";
+                    cout << "       TIC-TAC-TOE GAME";
+                    cout << "\n============================\n";
+
+                    if(checkWinner()){
+                        displayBoard();
+                        winner = true;
+                        break;
+                    }
+
+                    if(player == 1){
+                        player = 2;
+                    }
+                    else{
+                        player = 1;
+                    }
+                }
+
+                if(!winner){
+                    displayBoard();
+                    cout << "\nThe game is a draw!\n";
+                }
+                //asking users if they want to continue playing game
+                cout << "\nDo you want to play again? (Y/N): ";
+                cin >> again;
+            }
+			while(again == 'Y' || again == 'y');//checks both capital or small letter to tell program that they mean the same
+            cout << "\nThank you for playing!\n";
+        }
+    };
+
+//then the main part of the program is now here, i have to call only one function called playGame because other functions were already called inside it 
+int main(){
+    Tgame game;
+    game.playGame();  //calling function of playing game  
+    return 0;// this always terminate or eends the program
 }
