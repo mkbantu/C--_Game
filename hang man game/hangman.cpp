@@ -184,7 +184,7 @@ int main()
     }
 
     display(wrongGuesses);
-
+//done
     if (hidden == word)
     {
         cout << "Congratulations! You guessed the word \"" << word << "\" correctly!\n";
