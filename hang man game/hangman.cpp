@@ -15,6 +15,7 @@ void display(int wrongGuesses)
     cout << "\n  +---+\n"
             "  |   |\n";
 
+    //drawing the head of the man
     if (wrongGuesses >= 1)
     {
         cout << "  O   |\n";
