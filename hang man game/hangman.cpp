@@ -61,7 +61,7 @@ void display(int wrongGuesses)
             "=========\n";
 }
 
-// Replace every letter of the secret word with an underscore.
+//function to replace every letter of the secret word with an underscore.
 string hideWord(const string &word)
 {
     string hidden;
