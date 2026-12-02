@@ -24,6 +24,7 @@ void display(int wrongGuesses)
         cout << "      |\n";
     }
 
+    //drawing the sticks for central part
     if (wrongGuesses >= 4)
     {
         cout << " /|\\  |\n";
