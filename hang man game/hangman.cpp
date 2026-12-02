@@ -85,7 +85,7 @@ void printWord(const string &word)
     cout << "\n";
 }
 
-// Return true when the guessed letter appears somewhere in the word.
+//function to return true when the guessed letter appears somewhere in the word.
 bool isInWord(const string &word, char guess)
 {
     for (char letter : word)
@@ -99,7 +99,7 @@ bool isInWord(const string &word, char guess)
     return false;
 }
 
-// Fill in every position where the guessed letter belongs.
+//function to fill in every position where the guessed letter belongs.
 void revealLetters(string &hidden, const string &word, char guess)
 {
     for (size_t i = 0; i < word.length(); i++)
