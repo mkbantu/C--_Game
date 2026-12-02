@@ -74,7 +74,7 @@ string hideWord(const string &word)
     return hidden;
 }
 
-// Print the hidden word with a space after each character.
+//function with no return type to print the hidden word with a space after each character.
 void printWord(const string &word)
 {
     for (char letter : word)
