@@ -114,6 +114,7 @@ void revealLetters(string &hidden, const string &word, char guess)
 //this is thw main partt of the program and it is where the logic of the game is, we called all functions in this part to help us running the logic
 int main()
 {
+    //we started by using default words as follows but later on we want to make it dynamic so that the user before starting guessing someone must firstly insert the word he or she want to guess
     vector<string> words = {"cat", "dog", "hat", "sun", "game", "code", "teacher"};
     srand(static_cast<unsigned int>(time(nullptr)));
 
