@@ -43,6 +43,7 @@ void display(int wrongGuesses)
         cout << "      |\n";
     }
 
+    //drawing the bottom part of the man i mean the legs
     if (wrongGuesses >= 6)
     {
         cout << " / \\  |\n";
