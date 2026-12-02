@@ -111,6 +111,7 @@ void revealLetters(string &hidden, const string &word, char guess)
     }
 }
 
+//this is thw main partt of the program and it is where the logic of the game is, we called all functions in this part to help us running the logic
 int main()
 {
     vector<string> words = {"cat", "dog", "hat", "sun", "game", "code", "teacher"};
