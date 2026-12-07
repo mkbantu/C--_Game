@@ -263,6 +263,7 @@ public:
     const vector<Transaction> &transactions() const { return transactions_; }
 };
 
+//now the main part of the program is here
 int main()
 {
     Library library;
