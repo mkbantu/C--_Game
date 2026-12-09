@@ -2,89 +2,204 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <chrono>
+#include <thread>
+#include <random>
+#include <atomic>
+#include <mutex>
+#include <vector>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 namespace fs = std::filesystem;
-
 using namespace std;
 
-const string marker = "[SIMULATED_VIRUS_MARKER]";
-const string backupExtension = ".bak";
+const string vaultName = ".hidden_vault";
 
-// Return true when the marker has already been written into the file.
-bool containsMarker(const fs::path &file)
+const string RESET  = "\033[0m";
+const string GREEN  = "\033[1;32m";
+const string DIM    = "\033[2;32m";
+const string CLEAR  = "\033[2J\033[H";
+const string HIDE_CURSOR = "\033[?25l";
+const string SHOW_CURSOR = "\033[?25h";
+
+struct TermSize { int rows; int cols; };
+
+TermSize getTerminalSize()
 {
-    ifstream input(file);
-    string line;
+    struct winsize w;
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0)
+        return { (int)w.ws_row, (int)w.ws_col };
+    return { 30, 80 };
+}
 
-    while (getline(input, line))
+mt19937 rng(chrono::steady_clock::now().time_since_epoch().count());
+atomic<bool> keepRain{true};
+mutex coutMutex;
+
+string randomChar()
+{
+    const string chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()-_=+[]{}|;:,.<>?/~`";
+    uniform_int_distribution<int> dist(0, (int)chars.size() - 1);
+    return string(1, chars[dist(rng)]);
+}
+
+struct Column {
+    int x;
+    int y;
+    int speed;
+    int length;
+    int counter;
+    bool active;
+};
+
+vector<Column> columns;
+
+void initColumns(int cols, int rows)
+{
+    columns.clear();
+    uniform_int_distribution<int> xDist(0, cols - 1);
+    uniform_int_distribution<int> speedDist(1, 3);
+    uniform_int_distribution<int> lenDist(5, rows);
+    for (int i = 0; i < cols / 2; ++i)
     {
-        if (line.find(marker) != string::npos)
+        Column c;
+        c.x = xDist(rng);
+        c.y = -lenDist(rng);
+        c.speed = speedDist(rng);
+        c.length = lenDist(rng);
+        c.counter = 0;
+        c.active = true;
+        columns.push_back(c);
+    }
+}
+
+void drawMatrix(TermSize ts)
+{
+    string frame;
+    // Clear screen
+    frame += CLEAR;
+
+    // Draw columns
+    for (auto &col : columns)
+    {
+        if (!col.active) continue;
+
+        col.counter++;
+        if (col.counter < col.speed) continue;
+        col.counter = 0;
+
+        col.y++;
+        if (col.y > ts.rows + col.length)
         {
-            return true;
+            col.y = -col.length;
+            col.x = rng() % ts.cols;
+            col.speed = 1 + rng() % 3;
+            col.length = 5 + rng() % ts.rows;
+        }
+
+        // Draw the trail
+        for (int i = 0; i < col.length; ++i)
+        {
+            int charY = col.y - i;
+            if (charY < 0 || charY >= ts.rows) continue;
+
+            // Position cursor
+            frame += "\033[" + to_string(charY + 1) + ";" + to_string(col.x + 1) + "H";
+
+            if (i == 0)
+                frame += GREEN + randomChar() + RESET; // head bright green
+            else if (i < 3)
+                frame += DIM + randomChar() + RESET;   // near head dim green
+            else
+                frame += DIM + randomChar() + RESET;   // tail dim green
         }
     }
 
-    return false;
+    lock_guard<mutex> lock(coutMutex);
+    cout << frame << flush;
 }
 
-// Save the original file, then append the marker to it.
-void infectFile(const fs::path &file)
+void matrixRainThread(TermSize ts)
 {
-    fs::path backup = file;
-    backup += backupExtension;
-
-    ifstream original(file, ios::binary);
-    ofstream saved(backup, ios::binary);
-    saved << original.rdbuf();
-
-    ofstream output(file, ios::app);
-    output << marker << "\n";
-
-    cout << "Infected: " << file << "\n";
-    cout << "Backup:   " << backup << "\n";
+    initColumns(ts.cols, ts.rows);
+    while (keepRain.load())
+    {
+        drawMatrix(ts);
+        this_thread::sleep_for(chrono::milliseconds(40));
+    }
 }
 
-int main(int argc, char *argv[])
+void typewriter(const string &text, int ms = 40)
 {
-    if (argc != 2)
+    lock_guard<mutex> lock(coutMutex);
+    cout << CLEAR << HIDE_CURSOR;
+    for (char c : text)
     {
-        cout << "Usage: virus_sim <folder>\n";
-        return 1;
+        cout << GREEN << c << RESET << flush;
+        this_thread::sleep_for(chrono::milliseconds(ms));
     }
+    cout << "\n";
+}
 
-    fs::path root = argv[1];
+void moveAndHide(const fs::path &root, const fs::path &file, const fs::path &vaultRoot)
+{
+    fs::path rel = fs::relative(file, root);
+    fs::path destDir = vaultRoot / rel.parent_path();
+    fs::path destFile = destDir / (string(".") + rel.filename().string());
 
-    if (!fs::exists(root) || !fs::is_directory(root))
+    fs::create_directories(destDir);
+    fs::rename(file, destFile);
+}
+
+int main()
+{
+    TermSize ts = getTerminalSize();
+
+    cout << CLEAR << HIDE_CURSOR;
+
+    // Start background Matrix rain filling screen
+    thread rainThread(matrixRainThread, ts);
+
+    fs::path root = fs::current_path();
+    fs::path vaultRoot = root / vaultName;
+    string vaultPrefix = vaultRoot.string();
+
+    // Brief title overlay while rain runs
     {
-        cout << "That folder does not exist.\n";
-        return 1;
+        lock_guard<mutex> lock(coutMutex);
+        cout << "\033[" << (ts.rows/2) << ";" << (ts.cols/2 - 20) << "H";
+        cout << GREEN << "SYSTEM INFILTRATION MODULE v1.0" << RESET << "\n";
+        cout << DIM << "SCANNING FILESYSTEM..." << RESET << flush;
     }
+    this_thread::sleep_for(chrono::milliseconds(800));
 
-    cout << "Simulating infection inside: " << root << "\n";
-    cout << "Only .txt files in this folder tree are changed.\n\n";
-
-    int infected = 0;
-    int alreadyInfected = 0;
+    int moved = 0;
 
     for (const auto &entry : fs::recursive_directory_iterator(root))
     {
-        if (entry.is_regular_file() && entry.path().extension() == ".txt")
-        {
-            if (containsMarker(entry.path()))
-            {
-                cout << "Already marked: " << entry.path() << "\n";
-                alreadyInfected++;
-            }
-            else
-            {
-                infectFile(entry.path());
-                infected++;
-            }
-        }
+        if (entry.path().string().rfind(vaultPrefix, 0) == 0)
+            continue;
+
+        if (!entry.is_regular_file() || entry.path().extension() != ".txt")
+            continue;
+
+        if (entry.path().filename().string().rfind(".", 0) == 0)
+            continue;
+
+        moveAndHide(root, entry.path(), vaultRoot);
+        moved++;
+        this_thread::sleep_for(chrono::milliseconds(50));
     }
 
-    cout << "\nNew infections: " << infected << "\n";
-    cout << "Already marked: " << alreadyInfected << "\n";
+    // Stop the rain
+    keepRain.store(false);
+    rainThread.join();
+
+    cout << CLEAR << SHOW_CURSOR;
+    typewriter("INFECTION SEQUENCE COMPLETE", 50);
+    cout << GREEN << "[+] FILES MOVED TO VAULT: " << RESET << moved << "\n";
+    cout << GREEN << "> TXT FILES ARE NOW HIDDEN IN VAULT. AWAITING ANTIVIRUS RESTORE." << RESET << "\n";
 
     return 0;
 }

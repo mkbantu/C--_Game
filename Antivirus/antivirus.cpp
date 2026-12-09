@@ -1,98 +1,227 @@
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <chrono>
+#include <thread>
+#include <random>
+#include <atomic>
+#include <mutex>
+#include <vector>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 namespace fs = std::filesystem;
-
 using namespace std;
 
-const string marker = "[SIMULATED_VIRUS_MARKER]";
-const string backupExtension = ".bak";
+const string vaultName = ".hidden_vault";
 
-// Return true when the marker has been found in the file.
-bool containsMarker(const fs::path &file)
+const string RESET  = "\033[0m";
+const string GREEN  = "\033[1;32m";
+const string DIM    = "\033[2;32m";
+const string CLEAR  = "\033[2J\033[H";
+const string HIDE_CURSOR = "\033[?25l";
+const string SHOW_CURSOR = "\033[?25h";
+
+struct TermSize { int rows; int cols; };
+
+TermSize getTerminalSize()
 {
-    ifstream input(file);
-    string line;
-
-    while (getline(input, line))
-    {
-        if (line.find(marker) != string::npos)
-        {
-            return true;
-        }
-    }
-
-    return false;
+    struct winsize w;
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0)
+        return { (int)w.ws_row, (int)w.ws_col };
+    return { 30, 80 };
 }
 
-// Copy the backup over the marked file, then remove the backup.
-void restoreFile(const fs::path &file)
+mt19937 rng(chrono::steady_clock::now().time_since_epoch().count());
+atomic<bool> keepRain{true};
+mutex coutMutex;
+
+string randomChar()
 {
-    fs::path backup = file;
-    backup += backupExtension;
-
-    ifstream saved(backup, ios::binary);
-    ofstream original(file, ios::binary);
-    original << saved.rdbuf();
-
-    fs::remove(backup);
-
-    cout << "Restored: " << file << "\n";
+    const string chars = "010101001101010010101011001010100101010100101010";
+    uniform_int_distribution<int> dist(0, (int)chars.size() - 1);
+    return string(1, chars[dist(rng)]);
 }
 
-int main(int argc, char *argv[])
+struct Column {
+    int x;
+    int y;
+    int speed;
+    int length;
+    int counter;
+    bool active;
+};
+
+vector<Column> columns;
+
+void initColumns(int cols, int rows)
 {
-    if (argc != 2)
+    columns.clear();
+    uniform_int_distribution<int> xDist(0, cols - 1);
+    uniform_int_distribution<int> speedDist(1, 3);
+    uniform_int_distribution<int> lenDist(5, rows);
+    for (int i = 0; i < cols / 2; ++i)
     {
-        cout << "Usage: antivirus <folder>\n";
-        return 1;
+        Column c;
+        c.x = xDist(rng);
+        c.y = -lenDist(rng);
+        c.speed = speedDist(rng);
+        c.length = lenDist(rng);
+        c.counter = 0;
+        c.active = true;
+        columns.push_back(c);
     }
+}
 
-    fs::path root = argv[1];
+void drawMatrix(TermSize ts)
+{
+    string frame;
+    frame += CLEAR;
 
-    if (!fs::exists(root) || !fs::is_directory(root))
+    for (auto &col : columns)
     {
-        cout << "That folder does not exist.\n";
-        return 1;
-    }
+        if (!col.active) continue;
 
-    cout << "Scanning folder: " << root << "\n\n";
+        col.counter++;
+        if (col.counter < col.speed) continue;
+        col.counter = 0;
 
-    int cleaned = 0;
-    int clean = 0;
-
-    for (const auto &entry : fs::recursive_directory_iterator(root))
-    {
-        if (!entry.is_regular_file() || entry.path().extension() != ".txt")
+        col.y++;
+        if (col.y > ts.rows + col.length)
         {
-            continue;
+            col.y = -col.length;
+            col.x = rng() % ts.cols;
+            col.speed = 1 + rng() % 3;
+            col.length = 5 + rng() % ts.rows;
         }
 
-        if (containsMarker(entry.path()))
+        for (int i = 0; i < col.length; ++i)
         {
-            fs::path backup = entry.path();
-            backup += backupExtension;
+            int charY = col.y - i;
+            if (charY < 0 || charY >= ts.rows) continue;
 
-            if (fs::exists(backup))
-            {
-                restoreFile(entry.path());
-                cleaned++;
-            }
+            frame += "\033[" + to_string(charY + 1) + ";" + to_string(col.x + 1) + "H";
+
+            if (i == 0)
+                frame += GREEN + randomChar() + RESET;
             else
-            {
-                cout << "Marked but no backup: " << entry.path() << "\n";
-            }
-        }
-        else
-        {
-            clean++;
+                frame += DIM + randomChar() + RESET;
         }
     }
 
-    cout << "\nFiles cleaned: " << cleaned << "\n";
-    cout << "Files already clean: " << clean << "\n";
+    lock_guard<mutex> lock(coutMutex);
+    cout << frame << flush;
+}
+
+void matrixRainThread(TermSize ts)
+{
+    initColumns(ts.cols, ts.rows);
+    while (keepRain.load())
+    {
+        drawMatrix(ts);
+        this_thread::sleep_for(chrono::milliseconds(40));
+    }
+}
+
+void typewriter(const string &text, int ms = 40)
+{
+    lock_guard<mutex> lock(coutMutex);
+    cout << CLEAR << HIDE_CURSOR;
+    for (char c : text)
+    {
+        cout << GREEN << c << RESET << flush;
+        this_thread::sleep_for(chrono::milliseconds(ms));
+    }
+    cout << "\n";
+}
+
+void restoreFromVault(const fs::path &root, const fs::path &vaultFile, const fs::path &vaultRoot)
+{
+    fs::path rel = fs::relative(vaultFile, vaultRoot);
+    string filename = rel.filename().string();
+
+    if (filename.rfind(".", 0) == 0)
+        filename = filename.substr(1);
+
+    fs::path original = root / rel.parent_path() / filename;
+
+    fs::create_directories(original.parent_path());
+    fs::rename(vaultFile, original);
+}
+
+int main()
+{
+    TermSize ts = getTerminalSize();
+
+    cout << CLEAR << HIDE_CURSOR;
+
+    // Start background Matrix rain filling screen
+    thread rainThread(matrixRainThread, ts);
+
+    fs::path root = fs::current_path();
+    fs::path vaultRoot = root / vaultName;
+
+    {
+        lock_guard<mutex> lock(coutMutex);
+        cout << "\033[" << (ts.rows/2) << ";" << (ts.cols/2 - 20) << "H";
+        cout << GREEN << "ANTIVIRUS PURGE PROTOCOL v1.0" << RESET << "\n";
+        cout << DIM << "SCANNING VAULT FOR HIDDEN NODES..." << RESET << flush;
+    }
+    this_thread::sleep_for(chrono::milliseconds(800));
+
+    if (!fs::exists(vaultRoot))
+    {
+        keepRain.store(false);
+        rainThread.join();
+        cout << CLEAR << SHOW_CURSOR;
+        typewriter("NO HIDDEN VAULT FOUND. NOTHING TO RESTORE.", 25);
+        cout << GREEN << "[+] NODES RESTORED: 0" << RESET << "\n";
+        return 0;
+    }
+
+    int restored = 0;
+vector<fs::path> dirsToRemove;
+
+    for (const auto &entry : fs::recursive_directory_iterator(vaultRoot))
+    {
+        if (!entry.is_regular_file())
+            continue;
+
+        string filename = entry.path().filename().string();
+        if (filename.rfind(".", 0) != 0)
+            continue;
+
+        restoreFromVault(root, entry.path(), vaultRoot);
+        restored++;
+        this_thread::sleep_for(chrono::milliseconds(80));
+    }
+
+    // Collect empty vault subdirectories first (don't remove during iteration)
+    for (const auto &entry : fs::recursive_directory_iterator(vaultRoot, fs::directory_options::skip_permission_denied))
+    {
+        if (fs::is_directory(entry.status()) && fs::is_empty(entry.path()))
+        {
+            dirsToRemove.push_back(entry.path());
+        }
+    }
+
+    // Remove empty directories in reverse order (deepest first)
+    sort(dirsToRemove.begin(), dirsToRemove.end(), greater<fs::path>());
+    for (const auto &dir : dirsToRemove)
+    {
+        fs::remove(dir);
+    }
+
+    // Stop the rain
+    keepRain.store(false);
+    rainThread.join();
+
+    cout << CLEAR << SHOW_CURSOR;
+    typewriter("PURGE SEQUENCE COMPLETE", 50);
+    cout << GREEN << "[+] NODES RESTORED: " << RESET << restored << "\n";
+    cout << GREEN << "> SYSTEM INTEGRITY RESTORED. TXT FILES VISIBLE AGAIN." << RESET << "\n";
 
     return 0;
 }
