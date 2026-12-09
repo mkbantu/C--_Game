@@ -126,10 +126,27 @@ public:
     void setFees(int fees) { owedFees_ = fees; }
 };
 
+// Show the opening (welcome) screen when the program starts.
+void showOpeningScreen()
+{
+    cout << "========================================\n";
+    cout << "     LIBRARY MANAGEMENT SYSTEM\n";
+    cout << "========================================\n";
+    cout << "  Welcome! Borrow, return, and track\n";
+    cout << "  books with ease.\n";
+    cout << "----------------------------------------\n";
+    cout << "  Books        : add and list books\n";
+    cout << "  Patrons      : register and view fees\n";
+    cout << "  Borrow/Return: check books out and in\n";
+    cout << "  Transactions : view borrowing history\n";
+    cout << "========================================\n\n";
+}
+
 // Temporary demo main: will be replaced/extended when Transaction
 // and Library are added. It only tests the Book and Patron classes.
 int main()
 {
+    showOpeningScreen();
     Book first("978-1", "The Example", "Jane Doe", 2020, Genre::fiction);
     Book sameIsbn("978-1", "A Different Title", "Someone Else", 2021, Genre::nonfiction);
     Book other("978-2", "Real Facts", "John Smith", 2019, Genre::nonfiction);
