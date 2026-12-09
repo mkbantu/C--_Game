@@ -382,6 +382,98 @@ public:
     }
 };
 
+class Library
+{
+private:
+    vector<Book> books_;
+    vector<Patron> patrons_;
+    vector<Transaction> transactions_;
+    int totalRevenue_;
+
+    // Return the position of the book with this ISBN, or -1 if not found.
+    int findBook(const string &isbn) const
+    {
+        for (size_t i = 0; i < books_.size(); i++)
+        {
+            if (books_[i].isbn() == isbn)
+                return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    // Return the position of the patron with this card number, or -1.
+    int findPatron(const string &cardNumber) const
+    {
+        for (size_t i = 0; i < patrons_.size(); i++)
+        {
+            if (patrons_[i].cardNumber() == cardNumber)
+                return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+public:
+    Library()
+        : totalRevenue_(0)
+    {
+    }
+
+    // Add a book to the library. If the ISBN already exists, the new
+    // copies are added to that book's inventory instead of duplicating it.
+    bool addBook(const Book &book)
+    {
+        if (book.totalCopies() <= 0)
+        {
+            cout << "Error: a book must have at least one copy.\n";
+            return false;
+        }
+
+        int index = findBook(book.isbn());
+        if (index != -1)
+        {
+            books_[index].addCopies(book.totalCopies());
+            return true;
+        }
+
+        books_.push_back(book);
+        return true;
+    }
+
+    // Register a patron. A card number cannot be registered twice.
+    bool addPatron(const Patron &patron)
+    {
+        if (findPatron(patron.cardNumber()) != -1)
+        {
+            cout << "Error: card number " << patron.cardNumber()
+                 << " is already registered.\n";
+            return false;
+        }
+
+        patrons_.push_back(patron);
+        return true;
+    }
+
+    // Return the names of all patrons who owe fees to the library.
+    vector<string> patronsWithFees() const
+    {
+        vector<string> names;
+
+        for (const Patron &patron : patrons_)
+        {
+            if (patron.owesFees())
+                names.push_back(patron.name());
+        }
+
+        return names;
+    }
+
+    // Accessors so the rest of the program can display library state.
+    const vector<Book> &books() const { return books_; }
+    const vector<Patron> &patrons() const { return patrons_; }
+    const vector<Transaction> &transactions() const { return transactions_; }
+    int totalRevenue() const { return totalRevenue_; }
+};
+
 struct TerminalSize
 {
     int width;
@@ -563,6 +655,35 @@ int main()
     cout << booking << "\n";
     cout << sale << "\n";
     cout << payment << "\n";
+
+    Library library;
+    Book dune("978-3", "Dune", "Frank Herbert", 1965, Genre::fiction,
+              5, 40, 15, 2);
+    Book duneMoreCopies("978-3", "Dune", "Frank Herbert", 1965, Genre::fiction,
+                        5, 40, 15, 1);
+    Patron carol("Carol", "C003", 0);
+    Patron dave("Dave", "C004", 10);
+
+    cout << "\nLibrary test:\n";
+    library.addBook(dune);
+    library.addBook(duneMoreCopies);
+    library.addPatron(carol);
+    library.addPatron(dave);
+    bool duplicatePatronAdded = library.addPatron(carol);
+
+    cout << "Books stored: " << library.books().size() << "\n";
+    cout << "Dune copies (available/total): "
+         << library.books()[0].availableCopies() << "/"
+         << library.books()[0].totalCopies() << "\n";
+    cout << "Patrons stored: " << library.patrons().size() << "\n";
+    cout << "Duplicate patron added: "
+         << (duplicatePatronAdded ? "yes" : "no") << "\n";
+    cout << "Transactions stored: " << library.transactions().size() << "\n";
+    cout << "Revenue collected: " << library.totalRevenue() << "\n";
+    cout << "Patrons who owe fees:";
+    for (const string &name : library.patronsWithFees())
+        cout << " " << name;
+    cout << "\n";
 
     return 0;
 }
