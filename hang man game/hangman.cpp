@@ -707,11 +707,11 @@ int main()
         system("cls");
 
         cout << "\n             WELCOME TO HANGMAN\n";
-        cout << "________________________________________\n";
+        cout << "\t_____________________________\n";
         cout << "1. Play Game\n";
         cout << "2. View Score History\n";
         cout << "3. Exit\n";
-        cout << "_________________________________________\n";
+        cout << "\t_____________________________\n";
 
         int choice = readInt("Choose an option: ", 1, 3);
 
