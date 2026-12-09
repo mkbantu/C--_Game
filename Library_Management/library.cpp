@@ -542,6 +542,79 @@ public:
         return true;
     }
 
+    // Return one rented copy. Late days are charged at a fixed daily
+    // rate; a damaged copy also charges that book's fixed damage fee.
+    // Charged fees are added to the patron's owed fees (not yet revenue).
+    bool checkInBook(const string &isbn, const string &cardNumber,
+                     const Date &date, bool damaged = false)
+    {
+        static constexpr int dailyLateFee = 1;
+
+        int bookIndex = findBook(isbn);
+        if (bookIndex == -1)
+        {
+            cout << "Error: book with ISBN " << isbn << " is not in the library.\n";
+            return false;
+        }
+
+        int patronIndex = findPatron(cardNumber);
+        if (patronIndex == -1)
+        {
+            cout << "Error: patron with card " << cardNumber << " is not in the library.\n";
+            return false;
+        }
+
+        // Find this patron's oldest unmatched rental of this book.
+        vector<int> pendingRentals;
+        for (size_t i = 0; i < transactions_.size(); i++)
+        {
+            const Transaction &transaction = transactions_[i];
+            if (transaction.book().isbn() != isbn ||
+                transaction.patron().cardNumber() != cardNumber)
+                continue;
+
+            if (transaction.activity() == Activity::checkOut)
+                pendingRentals.push_back(static_cast<int>(i));
+            else if (transaction.activity() == Activity::checkIn &&
+                     !pendingRentals.empty())
+                pendingRentals.erase(pendingRentals.begin());
+        }
+
+        if (pendingRentals.empty())
+        {
+            cout << "Error: " << patrons_[patronIndex].name()
+                 << " has not rented \"" << books_[bookIndex].title() << "\".\n";
+            return false;
+        }
+
+        Date dueDate = transactions_[pendingRentals[0]].dueDate();
+        int lateDays = dueDate.daysUntil(date);
+        if (lateDays < 0)
+            lateDays = 0;
+
+        int lateFee = lateDays * dailyLateFee;
+        int damageFee = damaged ? books_[bookIndex].damageFee() : 0;
+        int totalFee = lateFee + damageFee;
+
+        books_[bookIndex].checkIn();
+        patrons_[patronIndex].setFees(patrons_[patronIndex].owedFees() + totalFee);
+
+        Transaction transaction(books_[bookIndex], patrons_[patronIndex],
+                                Activity::checkIn, date, date, totalFee);
+        transactions_.push_back(transaction);
+
+        cout << "Returned: \"" << books_[bookIndex].title() << "\" by "
+             << patrons_[patronIndex].name() << " on " << date << "\n";
+        if (lateDays > 0)
+            cout << "Late fee: " << lateDays << " day(s) x " << dailyLateFee
+                 << " = " << lateFee << "\n";
+        if (damaged)
+            cout << "Damage fee: " << damageFee << "\n";
+        cout << "Fees charged: " << totalFee
+             << ". Total fees owed now: " << patrons_[patronIndex].owedFees() << "\n";
+        return true;
+    }
+
     // Accessors so the rest of the program can display library state.
     const vector<Book> &books() const { return books_; }
     const vector<Patron> &patrons() const { return patrons_; }
@@ -775,6 +848,23 @@ int main()
     cout << "Carol active rentals: " << library.activeRentalCount("C003") << "\n";
     cout << "Transactions stored: " << library.transactions().size() << "\n";
     cout << "Revenue collected: " << library.totalRevenue() << "\n";
+
+    cout << "\nReturn test:\n";
+    library.checkInBook("978-3", "C003", returnedOn, false);
+    library.checkInBook("978-3", "C003", returnedOn, true);
+    library.checkInBook("978-3", "C003", dueOn, false);
+    library.checkInBook("978-3", "C004", dueOn, false);
+
+    cout << "Dune copies after return test: "
+         << library.books()[0].availableCopies() << "/"
+         << library.books()[0].totalCopies() << "\n";
+    cout << "Carol active rentals: " << library.activeRentalCount("C003") << "\n";
+    cout << "Transactions stored: " << library.transactions().size() << "\n";
+    cout << "Revenue collected: " << library.totalRevenue() << "\n";
+    cout << "Patrons who owe fees:";
+    for (const string &name : library.patronsWithFees())
+        cout << " " << name;
+    cout << "\n";
 
     return 0;
 }
