@@ -1,6 +1,7 @@
 #include <iostream>
 #include <cstdlib>
 #include <sstream>
+#include <windows.h>
 #include <fstream>   // Allows us to save and load player information
 using namespace std;
 
@@ -249,7 +250,8 @@ void saveRecords() {
 
 
     void enterUsername(char username[]) {
-
+    	
+    	system("cls");
         cout << "\nEnter the username (no spaces): ";
 
         cin.width(NAME_SIZE);
@@ -760,7 +762,8 @@ void saveRecords() {
 
 
     void displayStatistics(int index) {
-
+    	
+    	system("cls");
         cout << "\n================================\n";
         cout << "       PLAYER STATISTICS";
         cout << "\n================================\n";
@@ -1058,7 +1061,8 @@ void updateResults(int first, int second,
     // FUNCTION 26: ACHIEVEMENTS
 
     void showAchievements(int index) {
-
+    	
+    	system("cls");
         cout << "\n================================\n";
         cout << "         ACHIEVEMENTS";
         cout << "\n================================\n";
@@ -1106,7 +1110,8 @@ void updateResults(int first, int second,
     // FUNCTION 27: LOCAL LEADERBOARD
 
     void showLeaderboard() {
-
+    	
+    	system("cls");
         cout << "\n================================\n";
         cout << "          LEADERBOARD";
         cout << "\n================================\n";
@@ -1158,7 +1163,8 @@ void updateResults(int first, int second,
 // FUNCTION 28: PUZZLE MODE
 
 void puzzleMode(int index) {
-
+	
+	system("cls");
     // Five different Tic Tac Toe puzzles
     const char puzzles[5][3][3] = {
 
@@ -1334,7 +1340,8 @@ void puzzleMode(int index) {
     // FUNCTION 29: PLAYER PROFILE MENU
 
     void playerMenu() {
-
+    	
+    	system("cls");
         char username[NAME_SIZE];
 
         enterUsername(username);
@@ -1396,7 +1403,8 @@ void puzzleMode(int index) {
             }
 
             else if (choice == 2) {
-
+            	
+            	system("cls");
                 cout << "\n================================\n";
                 cout << "       CHOOSE DIFFICULTY";
                 cout << "\n================================\n";
@@ -1481,68 +1489,186 @@ public:
 
     void playGame() {
 
-        // Welcome screen shown once when the game starts
-        system("cls");
-
-        cout << "\n";
-        cout << "============================================================\n";
-        cout << "                WELCOME TO TIC TAC TOE GAME                 \n";
-        cout << "============================================================\n";
-        cout << "\nHello, player! We are glad to have you here.\n";
-        cout << "Every match whether you play with a friend or the computer.\n";
-        cout << "\nCreate your player profile to save your progress and earn Points called XP,";
-        cout << "\nwhen you come back you will continue to use your credentials,\n";
-        cout << "unlock achievements, solve puzzles, and climb the leaderboard.\n";
-        cout << "\nGood luck, think carefully, and have fun!\n";
-        cout << "\n============================================================\n";
-        cout << "\nPress ENTER to continue to the main menu...";
-        cin.get();
-
         int choice;
+
+        HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+
+        // Console color definitions
+        const int WHITE = 15;
+        const int CYAN = 11;
+        const int GOLD = 14;
+        const int GREEN = 10;
+        const int RED = 12;
+        const int GRAY = 8;
+
+        // Set console window title
+        SetConsoleTitleA("Tic Tac Toe | Player Arena");
+
+        // Dark background with bright text
+        system("color 0F");
 
         do {
 
             system("cls");
 
-            cout << "\n====================================\n";
-            cout << "          TIC TAC TOE GAME";
-            cout << "\n====================================\n";
+            // =========================================
+            // TOP BORDER AND GAME BRANDING
+            // =========================================
 
-            cout << "\n1. Sign in to Enjoy the game";
-            cout << "\n2. View Global Leaderboard";
-            cout << "\n3. Exit Game";
-            cout << "\n=====================================";
+            SetConsoleTextAttribute(console, CYAN);
 
-            choice = readNumber("\n\nChoose an option: ");
+            cout << "\n\n";
+            cout << "  +----------------------------------------------------------+\n";
+            cout << "  |                                                          |\n";
+            cout << "  |                  T I C   T A C   T O E                   |\n";
+            cout << "  |                                                          |\n";
+            cout << "  |                       PLAYER ARENA                       |\n";
+            cout << "  |                                                          |\n";
+            cout << "  +----------------------------------------------------------+\n";
 
-            if (choice == 1) {
+            // =========================================
+            // WELCOME MESSAGE
+            // =========================================
 
-                playerMenu();
-            }
+            SetConsoleTextAttribute(console, GOLD);
 
-            else if (choice == 2) {
+            cout << "\n";
+            cout << "                  WELCOME TO THE GAME!\n";
 
-                showLeaderboard();
+            SetConsoleTextAttribute(console, WHITE);
 
-                cout << "\nPress ENTER to continue...";
-                cin.ignore(1000, '\n');
-                cin.get();
-            }
+            cout << "\n";
+            cout << "          Every move matters. Every match counts.\n";
+            cout << "\n";
+            cout << "       Challenge a friend or compete against the AI.\n";
+            cout << "       Earn experience, solve puzzles and climb\n";
+            cout << "                    the leaderboard.\n";
+
+            // =========================================
+            // TIC TAC TOE VISUAL
+            // =========================================
+
+            SetConsoleTextAttribute(console, CYAN);
+
+            cout << "\n\n";
+            cout << "                         X  |  O  |  X\n";
+            cout << "                       -----+-----+-----\n";
+            cout << "                         O  |  X  |  O\n";
+            cout << "                       -----+-----+-----\n";
+            cout << "                         X  |  O  |  X\n";
+
+            // =========================================
+            // MAIN MENU
+            // =========================================
+
+            SetConsoleTextAttribute(console, GOLD);
+
+            cout << "\n\n";
+            cout << "  +----------------------------------------------------------+\n";
+            cout << "  |                       MAIN MENU                          |\n";
+            cout << "  +----------------------------------------------------------+\n";
+
+            SetConsoleTextAttribute(console, GREEN);
+
+            cout << "  |                                                          |\n";
+            cout << "  |       [1]  PLAY GAME / PLAYER ACCOUNT                    |\n";
+
+            SetConsoleTextAttribute(console, CYAN);
+
+            cout << "  |                                                          |\n";
+            cout << "  |       [2]  GLOBAL LEADERBOARD                            |\n";
+
+            SetConsoleTextAttribute(console, RED);
+
+            cout << "  |                                                          |\n";
+            cout << "  |       [3]  EXIT GAME                                     |\n";
+
+            SetConsoleTextAttribute(console, GOLD);
+
+            cout << "  |                                                          |\n";
+            cout << "  +----------------------------------------------------------+\n";
+
+            // =========================================
+            // PLAYER INPUT
+            // =========================================
+
+            SetConsoleTextAttribute(console, WHITE);
+
+            cout << "\n";
+            cout << "          Select an option to continue.\n";
+
+            SetConsoleTextAttribute(console, GOLD);
+
+            choice = readNumber("\n                 YOUR CHOICE: ");
+
+            // =========================================
+            // MENU OPERATIONS
+            // =========================================
+
+if (choice == 1) {
+    // Restore the original console colour
+    SetConsoleTextAttribute(console, 7);
+
+    playerMenu();
+}
+else if (choice == 2) {
+    // Restore the original console colour
+    SetConsoleTextAttribute(console, 7);
+
+    showLeaderboard();
+
+    cout << "\nPress ENTER to continue...";
+    cin.ignore(1000, '\n');
+    cin.get();
+}
 
             else if (choice == 3) {
 
                 saveRecords();
 
-                cout << "\nThank you for playing!\n";
+                system("cls");
+
+                SetConsoleTextAttribute(console, CYAN);
+
+                cout << "\n\n";
+                cout << "  +----------------------------------------------------------+\n";
+                cout << "  |                                                          |\n";
+                cout << "  |                    THANK YOU FOR PLAYING                 |\n";
+                cout << "  |                                                          |\n";
+
+                SetConsoleTextAttribute(console, GREEN);
+
+                cout << "  |                 Keep thinking. Keep improving.           |\n";
+
+                SetConsoleTextAttribute(console, CYAN);
+
+                cout << "  |                                                          |\n";
+                cout << "  +----------------------------------------------------------+\n";
+
+                SetConsoleTextAttribute(console, WHITE);
             }
 
             else {
 
-                cout << "\nInvalid choice! Try again.\n";
+                SetConsoleTextAttribute(console, RED);
+
+                cout << "\n\n";
+                cout << "          Invalid option! Please choose 1, 2 or 3.\n";
+
+                SetConsoleTextAttribute(console, GRAY);
+
+                cout << "\n          Press ENTER to try again...";
+
+                cin.ignore(1000, '\n');
+                cin.get();
             }
 
         } while (choice != 3);
+
+        // Restore normal text color
+        SetConsoleTextAttribute(console, WHITE);
     }
+
 };
 
 
