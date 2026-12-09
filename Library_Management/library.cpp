@@ -303,6 +303,7 @@ enum class Activity
     checkOut, // patron rents a book
     checkIn,  // patron returns a book
     booking,  // patron books a book that is rented out
+    bookingCancelled, // patron cancels a booking
     sale,     // patron buys a book
     payment   // patron pays fees
 };
@@ -318,6 +319,8 @@ string activityName(Activity activity)
         return "Return";
     case Activity::booking:
         return "Booking";
+    case Activity::bookingCancelled:
+        return "Booking cancelled";
     case Activity::sale:
         return "Sale";
     case Activity::payment:
@@ -410,6 +413,69 @@ private:
                 return static_cast<int>(i);
         }
         return -1;
+    }
+
+    // Return transaction positions of this ISBN's active bookings, in
+    // queue order. A booking stops being active when that patron rents
+    // the book or cancels the booking.
+    vector<int> activeBookingIndices(const string &isbn) const
+    {
+        vector<int> pending;
+
+        for (size_t i = 0; i < transactions_.size(); i++)
+        {
+            const Transaction &transaction = transactions_[i];
+            if (transaction.book().isbn() != isbn)
+                continue;
+
+            if (transaction.activity() == Activity::booking)
+            {
+                bool alreadyBooked = false;
+                for (int index : pending)
+                {
+                    if (transactions_[index].patron().cardNumber() ==
+                        transaction.patron().cardNumber())
+                        alreadyBooked = true;
+                }
+                if (!alreadyBooked)
+                    pending.push_back(static_cast<int>(i));
+            }
+            else if (transaction.activity() == Activity::checkOut ||
+                     transaction.activity() == Activity::bookingCancelled)
+            {
+                for (size_t j = 0; j < pending.size(); j++)
+                {
+                    if (transactions_[pending[j]].patron().cardNumber() ==
+                        transaction.patron().cardNumber())
+                    {
+                        pending.erase(pending.begin() + j);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return pending;
+    }
+
+    // True when this patron currently has this ISBN rented out.
+    bool hasActiveRental(const string &isbn, const string &cardNumber) const
+    {
+        int balance = 0;
+
+        for (const Transaction &transaction : transactions_)
+        {
+            if (transaction.book().isbn() != isbn ||
+                transaction.patron().cardNumber() != cardNumber)
+                continue;
+
+            if (transaction.activity() == Activity::checkOut)
+                balance++;
+            else if (transaction.activity() == Activity::checkIn)
+                balance--;
+        }
+
+        return balance > 0;
     }
 
 public:
@@ -527,6 +593,20 @@ public:
             return false;
         }
 
+        vector<int> bookings = activeBookingIndices(isbn);
+        if (!bookings.empty())
+        {
+            string firstCard = transactions_[bookings[0]].patron().cardNumber();
+            if (firstCard != cardNumber)
+            {
+                int firstPatron = findPatron(firstCard);
+                cout << "Error: \"" << books_[bookIndex].title()
+                     << "\" is reserved for " << patrons_[firstPatron].name()
+                     << ", first in the booking queue.\n";
+                return false;
+            }
+        }
+
         Date dueDate = date.addMonths(1);
         books_[bookIndex].checkOut();
         totalRevenue_ += books_[bookIndex].rentalFee();
@@ -613,6 +693,102 @@ public:
         cout << "Fees charged: " << totalFee
              << ". Total fees owed now: " << patrons_[patronIndex].owedFees() << "\n";
         return true;
+    }
+
+    // Number of patrons currently waiting to rent this ISBN.
+    int activeBookingCount(const string &isbn) const
+    {
+        return static_cast<int>(activeBookingIndices(isbn).size());
+    }
+
+    // Add a patron to the booking queue for a book that cannot be rented
+    // right now (all copies are out, or earlier patrons are waiting).
+    bool makeBooking(const string &isbn, const string &cardNumber, const Date &date)
+    {
+        int bookIndex = findBook(isbn);
+        if (bookIndex == -1)
+        {
+            cout << "Error: book with ISBN " << isbn << " is not in the library.\n";
+            return false;
+        }
+
+        int patronIndex = findPatron(cardNumber);
+        if (patronIndex == -1)
+        {
+            cout << "Error: patron with card " << cardNumber << " is not in the library.\n";
+            return false;
+        }
+
+        if (hasActiveRental(isbn, cardNumber))
+        {
+            cout << "Error: " << patrons_[patronIndex].name()
+                 << " has already rented \"" << books_[bookIndex].title() << "\".\n";
+            return false;
+        }
+
+        vector<int> bookings = activeBookingIndices(isbn);
+        for (int index : bookings)
+        {
+            if (transactions_[index].patron().cardNumber() == cardNumber)
+            {
+                cout << "Error: " << patrons_[patronIndex].name()
+                     << " already has a booking for \""
+                     << books_[bookIndex].title() << "\".\n";
+                return false;
+            }
+        }
+
+        if (books_[bookIndex].hasAvailableCopy() && bookings.empty())
+        {
+            cout << "Error: copies of \"" << books_[bookIndex].title()
+                 << "\" are available; rent the book directly instead.\n";
+            return false;
+        }
+
+        Transaction transaction(books_[bookIndex], patrons_[patronIndex],
+                                Activity::booking, date);
+        transactions_.push_back(transaction);
+
+        cout << "Booked: \"" << books_[bookIndex].title() << "\" for "
+             << patrons_[patronIndex].name()
+             << ". Booking queue position: " << bookings.size() + 1 << "\n";
+        return true;
+    }
+
+    // Cancel a patron's active booking for a book.
+    bool cancelBooking(const string &isbn, const string &cardNumber, const Date &date)
+    {
+        int bookIndex = findBook(isbn);
+        if (bookIndex == -1)
+        {
+            cout << "Error: book with ISBN " << isbn << " is not in the library.\n";
+            return false;
+        }
+
+        int patronIndex = findPatron(cardNumber);
+        if (patronIndex == -1)
+        {
+            cout << "Error: patron with card " << cardNumber << " is not in the library.\n";
+            return false;
+        }
+
+        for (int index : activeBookingIndices(isbn))
+        {
+            if (transactions_[index].patron().cardNumber() == cardNumber)
+            {
+                Transaction transaction(books_[bookIndex], patrons_[patronIndex],
+                                        Activity::bookingCancelled, date);
+                transactions_.push_back(transaction);
+
+                cout << "Booking cancelled: \"" << books_[bookIndex].title()
+                     << "\" for " << patrons_[patronIndex].name() << "\n";
+                return true;
+            }
+        }
+
+        cout << "Error: " << patrons_[patronIndex].name()
+             << " has no active booking for \"" << books_[bookIndex].title() << "\".\n";
+        return false;
     }
 
     // Accessors so the rest of the program can display library state.
@@ -865,6 +1041,36 @@ int main()
     for (const string &name : library.patronsWithFees())
         cout << " " << name;
     cout << "\n";
+
+    Patron eve("Eve", "C005", 0);
+    Patron frank("Frank", "C006", 0);
+    Patron grace("Grace", "C007", 0);
+    library.addPatron(eve);
+    library.addPatron(frank);
+    library.addPatron(grace);
+
+    cout << "\nBooking test:\n";
+    library.checkOutBook("978-3", "C005", rentedOn);
+    library.checkOutBook("978-3", "C005", rentedOn);
+    library.checkOutBook("978-3", "C006", rentedOn);
+    library.makeBooking("978-3", "C007", rentedOn);
+    library.makeBooking("978-3", "C007", rentedOn);
+    library.makeBooking("978-3", "C004", rentedOn);
+    library.checkOutBook("978-3", "C007", rentedOn);
+    library.checkInBook("978-3", "C006", dueOn, false);
+    library.checkOutBook("978-3", "C005", rentedOn);
+    library.cancelBooking("978-3", "C007", dueOn);
+    library.checkOutBook("978-3", "C007", rentedOn);
+    library.cancelBooking("978-3", "C004", dueOn);
+    library.checkOutBook("978-3", "C007", rentedOn);
+
+    cout << "Dune copies after booking test: "
+         << library.books()[0].availableCopies() << "/"
+         << library.books()[0].totalCopies() << "\n";
+    cout << "Grace active rentals: " << library.activeRentalCount("C007") << "\n";
+    cout << "Active Dune bookings: " << library.activeBookingCount("978-3") << "\n";
+    cout << "Transactions stored: " << library.transactions().size() << "\n";
+    cout << "Revenue collected: " << library.totalRevenue() << "\n";
 
     return 0;
 }
