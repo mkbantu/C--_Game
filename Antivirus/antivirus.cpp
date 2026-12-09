@@ -9,10 +9,13 @@
 #include <atomic>
 #include <mutex>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/ioctl.h>
 #include <unistd.h>
-#include <sys/types.h>
-#include <signal.h>
+#endif
 
 namespace fs = std::filesystem;
 using namespace std;
@@ -30,10 +33,18 @@ struct TermSize { int rows; int cols; };
 
 TermSize getTerminalSize()
 {
+#ifdef _WIN32
+    CONSOLE_SCREEN_BUFFER_INFO csbi;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi))
+        return { csbi.srWindow.Bottom - csbi.srWindow.Top + 1,
+                 csbi.srWindow.Right - csbi.srWindow.Left + 1 };
+    return { 30, 80 };
+#else
     struct winsize w;
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0)
         return { (int)w.ws_row, (int)w.ws_col };
     return { 30, 80 };
+#endif
 }
 
 mt19937 rng(chrono::steady_clock::now().time_since_epoch().count());
@@ -133,40 +144,6 @@ void typewriter(const string &text, int ms = 40)
     cout << "\n";
 }
 
-void stopBeepDaemon(const fs::path &vaultRoot)
-{
-    fs::path pidFile = vaultRoot / ".beep_pid";
-
-    if (!fs::exists(pidFile))
-    {
-        cout << DIM << "[!] NO BEEP DAEMON PID FOUND." << RESET << "\n";
-        return;
-    }
-
-    ifstream in(pidFile);
-    pid_t pid = 0;
-    in >> pid;
-    in.close();
-
-    if (pid > 0)
-    {
-        // Check if process still exists
-        if (kill(pid, 0) == 0)
-        {
-            kill(pid, SIGTERM);
-            // Wait a moment for it to die
-            this_thread::sleep_for(chrono::milliseconds(100));
-            cout << GREEN << "[+] BEEP DAEMON STOPPED (PID: " << pid << ")" << RESET << "\n";
-        }
-        else
-        {
-            cout << DIM << "[!] BEEP DAEMON ALREADY STOPPED (PID: " << pid << ")" << RESET << "\n";
-        }
-    }
-
-    fs::remove(pidFile);
-}
-
 void restoreFromVault(const fs::path &root, const fs::path &vaultFile, const fs::path &vaultRoot)
 {
     fs::path rel = fs::relative(vaultFile, vaultRoot);
@@ -182,6 +159,22 @@ void restoreFromVault(const fs::path &root, const fs::path &vaultFile, const fs:
     cout << GREEN << "[+] RESTORED: " << RESET << original << "\n";
 }
 
+#ifdef _WIN32
+void playSuccessBeep()
+{
+    Beep(600, 100);
+    this_thread::sleep_for(chrono::milliseconds(50));
+    Beep(800, 100);
+    this_thread::sleep_for(chrono::milliseconds(50));
+    Beep(1000, 300);
+}
+#else
+void playSuccessBeep()
+{
+    cout << "\a\a\a" << flush;
+}
+#endif
+
 int main()
 {
     TermSize ts = getTerminalSize();
@@ -189,9 +182,6 @@ int main()
 
     fs::path root = fs::current_path();
     fs::path vaultRoot = root / vaultName;
-
-    // Stop beep daemon FIRST before rain starts
-    stopBeepDaemon(vaultRoot);
 
     // Start background Matrix rain filling screen
     thread rainThread(matrixRainThread, ts);
@@ -254,7 +244,8 @@ int main()
     cout << CLEAR << SHOW_CURSOR;
     typewriter("PURGE SEQUENCE COMPLETE", 50);
     cout << GREEN << "[+] NODES RESTORED: " << RESET << restored << "\n";
-    cout << GREEN << "> SYSTEM INTEGRITY RESTORED. BEEPING STOPPED." << RESET << "\n";
+    playSuccessBeep();   // success sound
+    cout << GREEN << "> SYSTEM INTEGRITY RESTORED." << RESET << "\n";
 
     return 0;
 }
