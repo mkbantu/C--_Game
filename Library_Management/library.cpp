@@ -441,7 +441,8 @@ private:
                     pending.push_back(static_cast<int>(i));
             }
             else if (transaction.activity() == Activity::checkOut ||
-                     transaction.activity() == Activity::bookingCancelled)
+                     transaction.activity() == Activity::bookingCancelled ||
+                     transaction.activity() == Activity::sale)
             {
                 for (size_t j = 0; j < pending.size(); j++)
                 {
@@ -791,6 +792,59 @@ public:
         return false;
     }
 
+    // Sell one available copy to a patron. A copy reserved for the
+    // first patron in the booking queue cannot be sold to someone else.
+    bool sellBook(const string &isbn, const string &cardNumber, const Date &date)
+    {
+        int bookIndex = findBook(isbn);
+        if (bookIndex == -1)
+        {
+            cout << "Error: book with ISBN " << isbn << " is not in the library.\n";
+            return false;
+        }
+
+        int patronIndex = findPatron(cardNumber);
+        if (patronIndex == -1)
+        {
+            cout << "Error: patron with card " << cardNumber << " is not in the library.\n";
+            return false;
+        }
+
+        if (!books_[bookIndex].hasAvailableCopy())
+        {
+            cout << "Error: no copies of \"" << books_[bookIndex].title()
+                 << "\" are available to sell.\n";
+            return false;
+        }
+
+        vector<int> bookings = activeBookingIndices(isbn);
+        if (!bookings.empty())
+        {
+            string firstCard = transactions_[bookings[0]].patron().cardNumber();
+            if (firstCard != cardNumber)
+            {
+                int firstPatron = findPatron(firstCard);
+                cout << "Error: \"" << books_[bookIndex].title()
+                     << "\" is reserved for " << patrons_[firstPatron].name()
+                     << ", first in the booking queue.\n";
+                return false;
+            }
+        }
+
+        books_[bookIndex].sellCopy();
+        totalRevenue_ += books_[bookIndex].salePrice();
+
+        Transaction transaction(books_[bookIndex], patrons_[patronIndex],
+                                Activity::sale, date, date,
+                                books_[bookIndex].salePrice());
+        transactions_.push_back(transaction);
+
+        cout << "Sold: \"" << books_[bookIndex].title() << "\" to "
+             << patrons_[patronIndex].name()
+             << " for " << books_[bookIndex].salePrice() << "\n";
+        return true;
+    }
+
     // Accessors so the rest of the program can display library state.
     const vector<Book> &books() const { return books_; }
     const vector<Patron> &patrons() const { return patrons_; }
@@ -1069,6 +1123,24 @@ int main()
          << library.books()[0].totalCopies() << "\n";
     cout << "Grace active rentals: " << library.activeRentalCount("C007") << "\n";
     cout << "Active Dune bookings: " << library.activeBookingCount("978-3") << "\n";
+    cout << "Transactions stored: " << library.transactions().size() << "\n";
+    cout << "Revenue collected: " << library.totalRevenue() << "\n";
+
+    Book foundation("978-4", "Foundation", "Isaac Asimov", 1951, Genre::fiction,
+                    4, 25, 10, 2);
+    library.addBook(foundation);
+
+    cout << "\nSale test:\n";
+    library.sellBook("978-4", "C005", rentedOn);
+    library.sellBook("978-4", "C007", rentedOn);
+    library.sellBook("978-4", "C005", rentedOn);
+    library.sellBook("999", "C005", rentedOn);
+    library.sellBook("978-4", "C999", rentedOn);
+
+    cout << "Books stored: " << library.books().size() << "\n";
+    cout << "Foundation copies after sale test: "
+         << library.books()[1].availableCopies() << "/"
+         << library.books()[1].totalCopies() << "\n";
     cout << "Transactions stored: " << library.transactions().size() << "\n";
     cout << "Revenue collected: " << library.totalRevenue() << "\n";
 
