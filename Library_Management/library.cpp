@@ -297,6 +297,91 @@ public:
     }
 };
 
+// The kind of activity recorded in a transaction.
+enum class Activity
+{
+    checkOut, // patron rents a book
+    checkIn,  // patron returns a book
+    booking,  // patron books a book that is rented out
+    sale,     // patron buys a book
+    payment   // patron pays fees
+};
+
+// Convert an activity value into text so it can be printed.
+string activityName(Activity activity)
+{
+    switch (activity)
+    {
+    case Activity::checkOut:
+        return "Rent";
+    case Activity::checkIn:
+        return "Return";
+    case Activity::booking:
+        return "Booking";
+    case Activity::sale:
+        return "Sale";
+    case Activity::payment:
+        return "Payment";
+    }
+
+    return "Unknown";
+}
+
+class Transaction
+{
+private:
+    Book book_;
+    Patron patron_;
+    Activity activity_;
+    Date date_;
+    Date dueDate_; // only meaningful for a rental (checkOut)
+    int amount_;   // rent/sale price, fees charged, or payment amount
+
+public:
+    // Full constructor: records the activity, its date, the rental due
+    // date (for check-outs), and the money amount involved.
+    Transaction(Book book, Patron patron, Activity activity, Date date,
+                Date dueDate, int amount)
+        : book_(book), patron_(patron), activity_(activity), date_(date),
+          dueDate_(dueDate), amount_(amount)
+    {
+    }
+
+    // Simple constructor: no due date or amount is needed
+    // (for example, for a booking). The due date defaults to the
+    // transaction date and the amount defaults to 0.
+    Transaction(Book book, Patron patron, Activity activity, Date date)
+        : Transaction(book, patron, activity, date, date, 0)
+    {
+    }
+
+    // Getter functions.
+    Book book() const { return book_; }
+    Patron patron() const { return patron_; }
+    Activity activity() const { return activity_; }
+    Date date() const { return date_; }
+    Date dueDate() const { return dueDate_; }
+    int amount() const { return amount_; }
+
+    // Print one transaction record for the transaction history.
+    friend ostream &operator<<(ostream &os, const Transaction &transaction)
+    {
+        os << activityName(transaction.activity_)
+           << ": \"" << transaction.book_.title() << "\" (" << transaction.book_.isbn() << ")"
+           << " by " << transaction.patron_.name()
+           << " [" << transaction.patron_.cardNumber() << "]"
+           << " on " << transaction.date_;
+
+        if (transaction.activity_ == Activity::checkOut)
+            os << ", due " << transaction.dueDate_;
+
+        if (transaction.amount_ != 0)
+            os << ", amount " << transaction.amount_;
+
+        return os;
+    }
+};
+
 struct TerminalSize
 {
     int width;
@@ -467,6 +552,17 @@ int main()
     cout << "Due on (one month later): " << dueOn << "\n";
     cout << "Returned on: " << returnedOn << "\n";
     cout << "Days late: " << dueOn.daysUntil(returnedOn) << "\n";
+
+    Transaction rental(first, alice, Activity::checkOut, rentedOn, dueOn, first.rentalFee());
+    Transaction booking(other, bob, Activity::booking, rentedOn);
+    Transaction sale(other, alice, Activity::sale, rentedOn, rentedOn, other.salePrice());
+    Transaction payment(other, bob, Activity::payment, returnedOn, returnedOn, 25);
+
+    cout << "\nTransactions:\n";
+    cout << rental << "\n";
+    cout << booking << "\n";
+    cout << sale << "\n";
+    cout << payment << "\n";
 
     return 0;
 }
