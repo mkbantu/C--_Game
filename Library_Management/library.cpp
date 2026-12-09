@@ -126,6 +126,114 @@ public:
     void setFees(int fees) { owedFees_ = fees; }
 };
 
+// A simple calendar date used for rentals, bookings, due dates, and fees.
+class Date
+{
+private:
+    int day_;
+    int month_;
+    int year_;
+
+    static bool isLeapYear(int year)
+    {
+        return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+    }
+
+    static int daysInMonth(int month, int year)
+    {
+        static const int days[] = {31, 28, 31, 30, 31, 30,
+                                   31, 31, 30, 31, 30, 31};
+        if (month == 2 && isLeapYear(year))
+            return 29;
+        return days[month - 1];
+    }
+
+    // Convert this date to a day count so dates can be added/subtracted.
+    long toSerial() const
+    {
+        long days = (year_ - 1) * 365L + (year_ - 1) / 4
+                  - (year_ - 1) / 100 + (year_ - 1) / 400;
+
+        for (int m = 1; m < month_; m++)
+            days += daysInMonth(m, year_);
+
+        return days + day_ - 1;
+    }
+
+    static Date fromSerial(long serial)
+    {
+        int year = 1;
+        while (true)
+        {
+            int daysInYear = isLeapYear(year) ? 366 : 365;
+            if (serial < daysInYear)
+                break;
+            serial -= daysInYear;
+            year++;
+        }
+
+        int month = 1;
+        while (true)
+        {
+            int dim = daysInMonth(month, year);
+            if (serial < dim)
+                break;
+            serial -= dim;
+            month++;
+        }
+
+        return Date(static_cast<int>(serial) + 1, month, year);
+    }
+
+public:
+    Date(int day = 1, int month = 1, int year = 2026)
+        : day_(day), month_(month), year_(year)
+    {
+    }
+
+    int day() const { return day_; }
+    int month() const { return month_; }
+    int year() const { return year_; }
+
+    bool operator==(const Date &other) const
+    {
+        return day_ == other.day_ && month_ == other.month_ && year_ == other.year_;
+    }
+
+    bool operator!=(const Date &other) const { return !(*this == other); }
+
+    bool operator<(const Date &other) const { return toSerial() < other.toSerial(); }
+    bool operator>(const Date &other) const { return toSerial() > other.toSerial(); }
+
+    // Return the date this many days after this date.
+    Date addDays(int days) const { return fromSerial(toSerial() + days); }
+
+    // Return the date this many calendar months after this date.
+    // Example: 9 Jan + 1 month = 9 Feb (the one-month rental period).
+    Date addMonths(int months) const
+    {
+        int total = year_ * 12 + (month_ - 1) + months;
+        int newYear = total / 12;
+        int newMonth = total % 12 + 1;
+        int maxDay = daysInMonth(newMonth, newYear);
+        int newDay = day_ < maxDay ? day_ : maxDay;
+        return Date(newDay, newMonth, newYear);
+    }
+
+    // Days from this date until other date (positive when other is later).
+    // Used to calculate how many days a book was returned late.
+    int daysUntil(const Date &other) const
+    {
+        return static_cast<int>(other.toSerial() - toSerial());
+    }
+
+    friend ostream &operator<<(ostream &os, const Date &date)
+    {
+        os << date.day_ << "/" << date.month_ << "/" << date.year_;
+        return os;
+    }
+};
+
 // Show the opening (welcome) screen when the program starts.
 void showOpeningScreen()
 {
@@ -183,6 +291,15 @@ int main()
     bob.setFees(0);
     cout << "Bob owes fees after setFees(0): "
          << (bob.owesFees() ? "yes" : "no") << "\n";
+
+    Date rentedOn(9, 1, 2026);
+    Date dueOn = rentedOn.addMonths(1);
+    Date returnedOn(12, 2, 2026);
+
+    cout << "\nRented on: " << rentedOn << "\n";
+    cout << "Due on (one month later): " << dueOn << "\n";
+    cout << "Returned on: " << returnedOn << "\n";
+    cout << "Days late: " << dueOn.daysUntil(returnedOn) << "\n";
 
     return 0;
 }
