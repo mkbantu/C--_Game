@@ -1,11 +1,18 @@
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <sys/ioctl.h>
 #include <unistd.h>
-#include <vector>
+#endif
 
 using namespace std;
 
@@ -934,6 +941,23 @@ struct TerminalSize
 TerminalSize getTerminalSize()
 {
     TerminalSize size{80, 24};
+
+#ifdef _WIN32
+    HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (hOut != INVALID_HANDLE_VALUE)
+    {
+        CONSOLE_SCREEN_BUFFER_INFO csbi;
+        if (GetConsoleScreenBufferInfo(hOut, &csbi))
+        {
+            size.width = static_cast<int>(csbi.srWindow.Right - csbi.srWindow.Left + 1);
+            size.height = static_cast<int>(csbi.srWindow.Bottom - csbi.srWindow.Top + 1);
+            if (size.width <= 0)
+                size.width = 80;
+            if (size.height <= 0)
+                size.height = 24;
+        }
+    }
+#else
     winsize ws{};
 
     const int fds[] = {STDOUT_FILENO, STDERR_FILENO, STDIN_FILENO};
@@ -946,14 +970,46 @@ TerminalSize getTerminalSize()
             break;
         }
     }
+#endif
 
     return size;
 }
 
 // Clear the visible screen and move the cursor back to the top-left.
+// On Windows, virtual terminal processing is enabled so ANSI escape
+// codes work; otherwise the Windows console API is used as a fallback.
 void clearScreen()
 {
+#ifdef _WIN32
+    HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (hOut != INVALID_HANDLE_VALUE)
+    {
+        DWORD mode = 0;
+        if (GetConsoleMode(hOut, &mode))
+        {
+            DWORD newMode = mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+            if (SetConsoleMode(hOut, newMode))
+            {
+                cout << "\033[2J\033[H" << flush;
+                return;
+            }
+        }
+
+        // Fallback: clear the screen buffer with the Windows console API.
+        CONSOLE_SCREEN_BUFFER_INFO csbi;
+        if (GetConsoleScreenBufferInfo(hOut, &csbi))
+        {
+            DWORD written = 0;
+            COORD home = {0, 0};
+            DWORD cellCount = static_cast<DWORD>(csbi.dwSize.X * csbi.dwSize.Y);
+            FillConsoleOutputCharacter(hOut, ' ', cellCount, home, &written);
+            FillConsoleOutputAttribute(hOut, csbi.wAttributes, cellCount, home, &written);
+            SetConsoleCursorPosition(hOut, home);
+        }
+    }
+#else
     cout << "\033[2J\033[H" << flush;
+#endif
 }
 
 string fitToWidth(const string &text, int width)
@@ -982,6 +1038,56 @@ string paddedLine(const string &text, int width)
     return line;
 }
 
+// Return one letter (A-Z, a-z, space) drawn in a 5 x 7 block font.
+// Each returned string is exactly 5 characters wide.
+vector<string> letterRows(char c)
+{
+    c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+
+    auto mk = [](const string &r0, const string &r1, const string &r2,
+                 const string &r3, const string &r4, const string &r5,
+                 const string &r6) -> vector<string>
+    {
+        return {r0, r1, r2, r3, r4, r5, r6};
+    };
+
+    switch (c)
+    {
+    case 'L': return mk("#####", "#    ", "#    ", "#    ", "#    ", "#    ", "#####");
+    case 'I': return mk("#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "#####");
+    case 'B': return mk("#### ", "#   #", "#### ", "#   #", "#   #", "#   #", "#### ");
+    case 'R': return mk("#### ", "#   #", "#### ", "#  # ", "#   #", "#   #", "#### ");
+    case 'A': return mk("  #  ", " # # ", "#   #", "#####", "#   #", "#   #", "#   #");
+    case 'Y': return mk("#   #", "#   #", " # # ", "  #  ", "  #  ", "  #  ", "  #  ");
+    case 'M': return mk("#   #", "##  #", "# # #", "#  ##", "#   #", "#   #", "#   #");
+    case 'N': return mk("#   #", "##  #", "# # #", "#  ##", "#   #", "#   #", "#   #");
+    case 'E': return mk("#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#####");
+    case 'G': return mk(" ####", "#    ", "#    ", "#  ##", "#   #", "#   #", " ####");
+    case 'T': return mk("#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ");
+    case 'S': return mk(" ####", "#    ", "#    ", " ####", "    #", "    #", " ####");
+    default:  return mk("     ", "     ", "     ", "     ", "     ", "     ", "     ");
+    }
+}
+
+// Render text in the big block font, with one space between letters.
+vector<string> bigFontRows(const string &text)
+{
+    vector<string> result(7, "");
+
+    for (size_t i = 0; i < text.size(); i++)
+    {
+        vector<string> letter = letterRows(text[i]);
+        for (int r = 0; r < 7; r++)
+        {
+            if (i > 0)
+                result[r] += " ";
+            result[r] += letter[r];
+        }
+    }
+
+    return result;
+}
+
 // Show the opening (welcome) screen, sized to fit the visible terminal
 // without scrolling. On shorter terminals it uses a compact version.
 void showOpeningScreen()
@@ -993,44 +1099,64 @@ void showOpeningScreen()
     if (width < 1)
         width = 1;
 
-    string title = "LIBRARY MANAGEMENT SYSTEM";
-    if (static_cast<int>(title.size()) > width)
-        title = "LIBRARY SYSTEM";
-    if (static_cast<int>(title.size()) > width)
-        title = "LIBRARY";
+    // ANSI color codes (work on Linux/macOS and on modern Windows terminals;
+    // clearScreen() enables virtual-terminal processing on Windows).
+    const string BOLD = "\033[1m";
+    const string RESET = "\033[0m";
+    const string CYAN = "\033[96m";
+    const string YELLOW = "\033[93m";
+    const string GREEN = "\033[92m";
+    const string WHITE = "\033[97m";
+
+    // Big, colorful title, stacked so it fits within the screen width.
+    cout << BOLD << CYAN;
+    for (const char *word : {"LIBRARY", "MANAGEMENT", "SYSTEM"})
+    {
+        vector<string> rows = bigFontRows(string(word));
+
+        bool fits = true;
+        for (const string &line : rows)
+        {
+            if (static_cast<int>(line.size()) > width)
+            {
+                fits = false;
+                break;
+            }
+        }
+
+        if (fits)
+        {
+            for (const string &line : rows)
+                cout << centerText(line, width) << "\n";
+        }
+        else
+        {
+            cout << centerText(word, width) << "\n";
+        }
+    }
+    cout << RESET << "\n";
+
+    cout << YELLOW << centerText("Welcome!", width) << RESET << "\n\n";
 
     string border(width, '=');
-    vector<string> lines;
-
-    lines.push_back(border);
-    lines.push_back(centerText(title, width));
-    lines.push_back(border);
-    lines.push_back(centerText("Welcome!", width));
+    cout << CYAN << border << RESET << "\n";
 
     if (size.height >= 11)
     {
-        lines.push_back(string(width, '-'));
-        lines.push_back(paddedLine("Books: add and list books", width));
-        lines.push_back(paddedLine("Patrons: register and view fees", width));
-        lines.push_back(paddedLine("Rentals: rent, return, and bookings", width));
-        lines.push_back(paddedLine("Sales: sell books and pay fees", width));
-        lines.push_back(paddedLine("Reports: history and revenue", width));
+        cout << GREEN;
+        cout << paddedLine("Books: add and list books", width) << "\n";
+        cout << paddedLine("Patrons: register and view fees", width) << "\n";
+        cout << paddedLine("Rentals: rent, return, and bookings", width) << "\n";
+        cout << paddedLine("Sales: sell books and pay fees", width) << "\n";
+        cout << paddedLine("Reports: history and revenue", width) << "\n";
+        cout << RESET;
     }
 
-    lines.push_back(border);
+    cout << CYAN << border << RESET << "\n";
 
-    if (size.height >= static_cast<int>(lines.size()) + 1)
-        lines.push_back(centerText("Press Enter to continue...", width));
+    if (size.height >= 8)
+        cout << WHITE << centerText("Press Enter to continue...", width) << RESET << "\n";
 
-    if (static_cast<int>(lines.size()) > size.height)
-        lines.resize(max(0, size.height));
-
-    for (size_t i = 0; i < lines.size(); i++)
-    {
-        cout << lines[i];
-        if (i + 1 < lines.size())
-            cout << "\n";
-    }
     cout << flush;
 }
 
