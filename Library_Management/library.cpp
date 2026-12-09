@@ -94,8 +94,40 @@ public:
     }
 };
 
-// Temporary demo main: will be replaced/extended when Patron,
-// Transaction, and Library are added. It only tests the Book class.
+class Patron
+{
+private:
+    string name_;
+    string cardNumber_;
+    int owedFees_;
+
+public:
+    // Default constructor: an unnamed patron with no card and no fees.
+    Patron()
+        : name_(""), cardNumber_(""), owedFees_(0)
+    {
+    }
+
+    // Parameterized constructor: creates a patron with the given details.
+    Patron(string name, string cardNumber, int owedFees)
+        : name_(name), cardNumber_(cardNumber), owedFees_(owedFees)
+    {
+    }
+
+    // Getter functions.
+    string name() const { return name_; }
+    string cardNumber() const { return cardNumber_; }
+    int owedFees() const { return owedFees_; }
+
+    // Return true when this patron owes fees to the library.
+    bool owesFees() const { return owedFees_ > 0; }
+
+    // Set the amount of fees this patron owes.
+    void setFees(int fees) { owedFees_ = fees; }
+};
+
+// Temporary demo main: will be replaced/extended when Transaction
+// and Library are added. It only tests the Book and Patron classes.
 int main()
 {
     Book first("978-1", "The Example", "Jane Doe", 2020, Genre::fiction);
@@ -119,6 +151,21 @@ int main()
     first.checkIn();
     cout << "Checked out after checkIn(): "
          << (first.isCheckedOut() ? "yes" : "no") << "\n";
+
+    Patron alice("Alice", "C001", 0);
+    Patron bob("Bob", "C002", 25);
+
+    cout << "\nPatron: " << alice.name()
+         << ", card: " << alice.cardNumber()
+         << ", fees owed: " << alice.owedFees() << "\n";
+    cout << "Alice owes fees: "
+         << (alice.owesFees() ? "yes" : "no") << "\n";
+    cout << "Bob owes fees: "
+         << (bob.owesFees() ? "yes" : "no") << "\n";
+
+    bob.setFees(0);
+    cout << "Bob owes fees after setFees(0): "
+         << (bob.owesFees() ? "yes" : "no") << "\n";
 
     return 0;
 }
