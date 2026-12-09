@@ -1,3 +1,8 @@
+// Enhanced Hangman Game - C++17 (Windows / Visual Studio)
+// Keeps the original single-player, player-vs-player, timer, hints,
+// score history and difficulty features, and adds profiles, achievements,
+// leaderboard, combos, daily challenge, power-ups and tournaments.
+
 #include <iostream>
 #include <string>
 #include <vector>
@@ -14,6 +19,9 @@
 #include <iomanip>
 #include <conio.h>
 #include <windows.h>
+#include <thread>
+#include <atomic>
+#include <mutex>
 
 using namespace std;
 using namespace std::chrono;
@@ -51,6 +59,9 @@ struct GameResult {
 
 map<string, Profile> profiles;
 
+// ---------------- CONSOLE DISPLAY ----------------
+void setTextColor(WORD color);
+
 // ---------------- BASIC HELPERS ----------------
 
 void pauseScreen(const string& message = "Press any key to continue...") {
@@ -79,7 +90,10 @@ string readName(const string& prompt) {
     }
 }
 
-void clearScreen() { system("cls"); }
+void clearScreen() {
+    system("cls");
+    setTextColor(7);
+}
 
 // Enter 0 at selection screens to return to the previous screen.
 int readIntOrBack(const string& prompt, int minimum, int maximum) {
@@ -296,7 +310,7 @@ Difficulty chooseDifficulty() {
          << "2. Medium - 6 mistakes, 90 seconds\n"
          << "3. Hard   - 4 mistakes, 60 seconds\n"
          << "0. Back\n";
-    int choice = readIntOrBack("Choose difficulty: ", 1, 3);
+    int choice = readIntOrBack("Choose Level: ", 1, 3);
     clearScreen();
     if (choice == 0) return {"BACK", 0, 0};
     if (choice == 1) return {"Easy", 8, 120};
@@ -695,27 +709,25 @@ void setTextColor(WORD color) {
 }
 
 void showLandingPage() {
-    clearScreen();
+    system("cls");
 
-    // A compact, colorful welcome screen. Press Enter to open the main menu.
-    setTextColor(11); // Bright cyan
-    cout << "\n";
+    setTextColor(11);
     cout << "  +==================================================================================+\n";
     cout << "  |                                                                                  |\n";
-    setTextColor(14); // Bright yellow
-    cout << "  |   || H   H || AAAAA || N   N || GGGGG || M   M || AAAAA || N   N ||  |\n";
-    cout << "  |   || H   H || A   A || NN  N || G     || MM MM || A   A || NN  N ||  |\n";
-    cout << "  |   || HHHHH || AAAAA || N N N || G  GG || M M M || AAAAA || N N N ||  |\n";
-    cout << "  |   || H   H || A   A || N  NN || G   G || M   M || A   A || N  NN ||  |\n";
-    cout << "  |   || H   H || A   A || N   N || GGGGG || M   M || A   A || N   N ||  |\n";
+    setTextColor(14);
+    cout << "  |       H   H    AAAAA    N   N    GGGGG    M   M    AAAAA    N   N                |\n";
+    cout << "  |       H   H    A   A    NN  N    G        MM MM    A   A    NN  N                |\n";
+    cout << "  |       HHHHH    AAAAA    N N N    G  GG    M M M    AAAAA    N N N                |\n";
+    cout << "  |       H   H    A   A    N  NN    G   G    M   M    A   A    N  NN                |\n";
+    cout << "  |       H   H    A   A    N   N    GGGGG    M   M    A   A    N   N                |\n";
     setTextColor(11);
     cout << "  |                                                                                  |\n";
-    cout << "  |                         THE WORD-GUESSING CHALLENGE                               |\n";
+    cout << "  |                         THE WORD-GUESSING CHALLENGE                              |\n";
     cout << "  |                                                                                  |\n";
-    setTextColor(10); // Bright green
-    cout << "  |             GUESS WORDS  *  EARN POINTS  *  UNLOCK ACHIEVEMENTS                   |\n";
+    setTextColor(10);
+    cout << "  |             GUESS WORDS  *  EARN POINTS  *  UNLOCK ACHIEVEMENTS                  |\n";
     cout << "  |                                                                                  |\n";
-    setTextColor(7); // Normal light gray
+    setTextColor(7);
     cout << "  |             [1] CLASSIC GAME       [2] DAILY CHALLENGE                            |\n";
     cout << "  |             [3] TOURNAMENT         [4] PLAYER LEADERBOARD                         |\n";
     cout << "  |                                                                                  |\n";
@@ -723,20 +735,19 @@ void showLandingPage() {
     cout << "  |                    +--------------------------+                                    |\n";
     cout << "  |                    |   PRESS ENTER TO START  |                                    |\n";
     cout << "  |                    +--------------------------+                                    |\n";
-    setTextColor(11);
     cout << "  |                                                                                  |\n";
+    setTextColor(11);
     cout << "  +==================================================================================+\n";
     setTextColor(8);
     cout << "\n                         A little word. A big challenge.\n";
     setTextColor(7);
     cout << "\n                         Waiting for Enter..." << flush;
 
-    // Ignore other keys; Enter is the only key that opens the menu.
     while (_getch() != '\r') {
-        // Keep waiting for Enter.
+        // Wait for Enter to open the main menu.
     }
-    soundEffect("correct");
-    clearScreen();
+    setTextColor(7);
+    system("cls");
 }
 
 // ---------------- MAIN MENU ----------------
@@ -744,7 +755,7 @@ void showLandingPage() {
 int main() {
     srand(static_cast<unsigned int>(time(nullptr)));
     loadProfiles();
-    showLandingPage();
+    showLandingPage();          // Show the original landing page before the menu.
     while (true) {
         clearScreen();
         cout << "\n              WELCOME TO HANGMAN\n"
