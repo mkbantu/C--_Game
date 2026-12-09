@@ -10,6 +10,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef _MSC_VER
+#pragma comment(lib, "stdc++fs")
+#endif
+
 namespace fs = std::filesystem;
 using namespace std;
 
@@ -133,8 +137,20 @@ void restoreFromVault(const fs::path &root, const fs::path &vaultFile, const fs:
 
     fs::path original = root / rel.parent_path() / filename;
 
-    fs::create_directories(original.parent_path());
-    fs::rename(vaultFile, original);
+    try
+    {
+        fs::create_directories(original.parent_path());
+        fs::rename(vaultFile, original);
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Filesystem error: " << e.what() << "\n";
+    }
+    catch (const exception &e)
+    {
+        cerr << "[!] Error: " << e.what() << "\n";
+    }
+
     cout << GREEN << "[+] RESTORED: " << RESET << original << "\n";
 }
 
@@ -151,7 +167,17 @@ int main()
 
     cout << CLEAR << HIDE_CURSOR;
 
-    fs::path root = fs::current_path();
+    fs::path root;
+    try
+    {
+        root = fs::current_path();
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Cannot get current directory: " << e.what() << "\n";
+        return 1;
+    }
+
     fs::path vaultRoot = root / vaultName;
 
     // Start background Matrix rain filling screen
@@ -178,34 +204,59 @@ int main()
     int restored = 0;
     vector<fs::path> dirsToRemove;
 
-    for (const auto &entry : fs::recursive_directory_iterator(vaultRoot))
+    try
     {
-        if (!entry.is_regular_file())
-            continue;
+        for (const auto &entry : fs::recursive_directory_iterator(vaultRoot))
+        {
+            if (!entry.is_regular_file())
+                continue;
 
-        string filename = entry.path().filename().string();
-        if (filename.rfind(".", 0) != 0)
-            continue;
+            string filename = entry.path().filename().string();
+            if (filename.rfind(".", 0) != 0)
+                continue;
 
-        restoreFromVault(root, entry.path(), vaultRoot);
-        restored++;
-        this_thread::sleep_for(chrono::milliseconds(80));
+            restoreFromVault(root, entry.path(), vaultRoot);
+            restored++;
+            this_thread::sleep_for(chrono::milliseconds(80));
+        }
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Filesystem error during scan: " << e.what() << "\n";
+    }
+    catch (const exception &e)
+    {
+        cerr << "[!] Error during scan: " << e.what() << "\n";
     }
 
     // Collect empty vault subdirectories first (don't remove during iteration)
-    for (const auto &entry : fs::recursive_directory_iterator(vaultRoot, fs::directory_options::skip_permission_denied))
+    try
     {
-        if (fs::is_directory(entry.status()) && fs::is_empty(entry.path()))
+        for (const auto &entry : fs::recursive_directory_iterator(vaultRoot, fs::directory_options::skip_permission_denied))
         {
-            dirsToRemove.push_back(entry.path());
+            if (fs::is_directory(entry.status()) && fs::is_empty(entry.path()))
+            {
+                dirsToRemove.push_back(entry.path());
+            }
         }
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Filesystem error during cleanup: " << e.what() << "\n";
     }
 
     // Remove empty directories in reverse order (deepest first)
     sort(dirsToRemove.begin(), dirsToRemove.end(), greater<fs::path>());
     for (const auto &dir : dirsToRemove)
     {
-        fs::remove(dir);
+        try
+        {
+            fs::remove(dir);
+        }
+        catch (const fs::filesystem_error &e)
+        {
+            cerr << "[!] Cannot remove directory: " << e.what() << "\n";
+        }
     }
 
     // Stop the rain

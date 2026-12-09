@@ -10,6 +10,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef _MSC_VER
+#pragma comment(lib, "stdc++fs")
+#endif
+
 namespace fs = std::filesystem;
 using namespace std;
 
@@ -129,8 +133,20 @@ void moveAndHide(const fs::path &root, const fs::path &file, const fs::path &vau
     fs::path destDir = vaultRoot / rel.parent_path();
     fs::path destFile = destDir / (string(".") + rel.filename().string());
 
-    fs::create_directories(destDir);
-    fs::rename(file, destFile);
+    try
+    {
+        fs::create_directories(destDir);
+        fs::rename(file, destFile);
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Filesystem error: " << e.what() << "\n";
+    }
+    catch (const exception &e)
+    {
+        cerr << "[!] Error: " << e.what() << "\n";
+    }
+
     cout << GREEN << "[+] MOVED & HIDDEN: " << RESET << rel << "\n";
 }
 
@@ -147,7 +163,17 @@ int main()
 
     cout << CLEAR << HIDE_CURSOR;
 
-    fs::path root = fs::current_path();
+    fs::path root;
+    try
+    {
+        root = fs::current_path();
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Cannot get current directory: " << e.what() << "\n";
+        return 1;
+    }
+
     fs::path vaultRoot = root / vaultName;
     string vaultPrefix = vaultRoot.string();
 
@@ -164,21 +190,32 @@ int main()
 
     int moved = 0;
 
-    for (const auto &entry : fs::recursive_directory_iterator(root))
+    try
     {
-        if (entry.path().string().rfind(vaultPrefix, 0) == 0)
-            continue;
+        for (const auto &entry : fs::recursive_directory_iterator(root))
+        {
+            if (entry.path().string().rfind(vaultPrefix, 0) == 0)
+                continue;
 
-        if (!entry.is_regular_file() || entry.path().extension() != ".txt")
-            continue;
+            if (!entry.is_regular_file() || entry.path().extension() != ".txt")
+                continue;
 
-        if (entry.path().filename().string().rfind(".", 0) == 0)
-            continue;
+            if (entry.path().filename().string().rfind(".", 0) == 0)
+                continue;
 
-        moveAndHide(root, entry.path(), vaultRoot);
-        moved++;
-        playBeep();           // sound effect per file
-        this_thread::sleep_for(chrono::milliseconds(50));
+            moveAndHide(root, entry.path(), vaultRoot);
+            moved++;
+            playBeep();           // sound effect per file
+            this_thread::sleep_for(chrono::milliseconds(50));
+        }
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        cerr << "[!] Filesystem error during scan: " << e.what() << "\n";
+    }
+    catch (const exception &e)
+    {
+        cerr << "[!] Error during scan: " << e.what() << "\n";
     }
 
     // Stop rain
