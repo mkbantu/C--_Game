@@ -151,7 +151,7 @@ void revealLetters(string &hidden, const string &word, char guess)
 Difficulty chooseDifficulty()
 {
     cout << "\n\t\t SELECT LEVEL \n";
-    cout << "___________________________________\n";
+    cout << "\t_____________________________\n";
     cout << "1. Easy   (8 mistakes, 120 seconds)\n";
     cout << "2. Medium (6 mistakes, 90 seconds)\n";
     cout << "3. Hard   (4 mistakes, 60 seconds)\n";
@@ -185,7 +185,7 @@ vector<string> chooseCategory()
     };
 
     cout << "\n\t\t SELECT CATEGORY \n";
-    cout<<"__________________________________\n";
+    cout << "\t_____________________________\n";
     cout << "1. Animals\n";
     cout << "2. Movies\n";
     cout << "3. Countries\n";
@@ -292,14 +292,14 @@ bool useHint(string &hidden, const string &word,
     score += pointsHint;
 
     cout << "\n\t\t HINT USED\n";
-    cout << "_________________________________\n";
+    cout << "\t_____________________________\n";
     cout << "One letter revealed: " << hintLetter << "\n";
     cout << "Updated word: ";
     printWord(hidden);
     cout << "Hints remaining: " << hintsRemaining << "\n";
     cout << "Hint penalty: " << pointsHint << " points\n";
     cout << "Current score: " << score << "\n";
-    cout << "________________________________\n";
+    cout << "\t_____________________________\n";
 
     return true;
 }
@@ -418,7 +418,7 @@ void displayHistory()
     {
         cout << "No score history yet. Play a game first.\n";
         cout << "History file: " << HISTORY_FILE << "\n";
-        cout << "_________________________________________\n";
+        cout << "\t_____________________________\n";
         return;
     }
 
@@ -433,7 +433,7 @@ void displayHistory()
     if (!hasRecords)
         cout << "No games recorded yet.\n";
 
-    cout << "___________________________________________\n";
+    cout << "\t_____________________________\n";
     file.close();
 }
 
@@ -482,7 +482,7 @@ void playGame()
 
     // Ask how many optional hints the guesser wants.
     cout << "\n\t\t OPTIONAL HINTS \n";
-    cout<<"____________________________________\n";
+    cout << "\t_____________________________\n";
     cout << "0. No hints\n";
     cout << "1. One hint (one letter can be revealed)\n";
     cout << "2. Two hints (two letters can be revealed)\n";
@@ -497,7 +497,7 @@ void playGame()
         cout << hintsRemaining << " hint(s) selected.\n";
 
     cout << "\n\t\t TIMER MODE\n";
-    cout<<"_____________________________\n";
+    cout << "\t_____________________________\n";
     cout << "1. Enable timer\n";
     cout << "2. Disable timer\n";
 
@@ -655,7 +655,7 @@ void playGame()
     }
 
     cout << "\n\t\t GAME RESULT \n";
-    cout<<"___________________________________\n";
+    cout << "\t_____________________________\n";
 
     string result;
 
@@ -687,7 +687,7 @@ void playGame()
     cout << "Correct word: " << word << "\n";
     cout << "Total mistakes: " << wrongGuesses << "\n";
     cout << "Final score: " << score << " points\n";
-    cout << "_________________________________________\n";
+    cout << "\t_____________________________\n";
 
     saveHistory(playerName, modeName, score, result);
 
