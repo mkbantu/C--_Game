@@ -1,4 +1,3 @@
-
 #include <iostream>
 #include <cstdlib>
 #include <fstream>   // Allows us to save and load player information
@@ -771,7 +770,6 @@ private:
                 players[second].xp += 5;
             }
 
-            cout << "\nThe game ended in a draw!\n";
         }
 
         else if (result == 'X') {
@@ -792,8 +790,7 @@ private:
                 players[second].xp += 2;
             }
 
-            cout << "\n" << players[first].username
-            << " wins the game!\n";
+
         }
 
         else if (result == 'O') {
@@ -803,7 +800,7 @@ private:
                 players[first].losses++;
                 players[first].xp += 2;
 
-                cout << "\nThe computer wins!\n";
+
             }
 
             else {
@@ -814,8 +811,6 @@ private:
                 players[second].xp += 20;
                 players[first].xp += 2;
 
-                cout << "\n" << players[second].username
-                << " wins the game!\n";
             }
         }
 
@@ -906,31 +901,24 @@ private:
 
             else if (result == 'X') {
                 cout << "\n" << players[first].username
-                << " (X) wins!\n";
+                << " wins!\n";
             }
 
             else {
 
                 if (computerMode) {
-                    cout << "\nComputer (O) wins!\n";
+                    cout << "\nComputer wins!\n";
                 }
 
                 else {
                     cout << "\n" << players[second].username
-                    << " (O) wins!\n";
+                    << " wins!\n";
                 }
             }
 
             // Update all relevant player records
             updateResults(first, second, result,
                 computerMode, difficulty);
-
-            // Display player statistics
-            displayStatistics(first);
-
-            if (!computerMode) {
-                displayStatistics(second);
-            }
 
             // ========================================
             // ASK WHETHER TO PLAY ANOTHER MATCH
