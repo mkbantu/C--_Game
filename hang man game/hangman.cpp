@@ -318,9 +318,9 @@ vector<string> chooseCategory(string& categoryName) {
 Difficulty chooseDifficulty() {
     clearScreen();
     cout << "\nSELECT LEVEL\n"
-         << "1. Easy   - 8 mistakes, 120 seconds\n"
-         << "2. Medium - 6 mistakes, 90 seconds\n"
-         << "3. Hard   - 4 mistakes, 60 seconds\n"
+         << "1. Easy   (8 mistakes, 120 seconds)\n"
+         << "2. Medium (6 mistakes, 90 seconds)\n"
+         << "3. Hard   (4 mistakes, 60 seconds)\n"
          << "0. Back\n";
     int choice = readIntOrBack("Choose difficulty: ", 1, 3);
     clearScreen();
@@ -534,7 +534,7 @@ GameResult playRound(const string& player, const string& word, const string& mod
     clearScreen();
     cout << "\nPLAYER: " << player << "\n";
     cout << "MODE: " << modeName << "\n";
-    cout << "DIFFICULTY: " << level.name << "\n";
+    cout << "LEVEL: " << level.name << "\n";
     cout << "MISTAKES ALLOWED: " << level.maxMistakes << "\n";
     cout << "HINTS AVAILABLE: " << hintsRemaining << "\n";
     cout << "HINT: Press ? to reveal ONE hidden letter and receive a clue (-10 points).\n";
@@ -799,13 +799,13 @@ void showLandingPage() {
     cout << "  |             GUESS WORDS  *  EARN POINTS  *  UNLOCK ACHIEVEMENTS                  |\n";
     cout << "  |                                                                                  |\n";
     setTextColor(7);
-    cout << "  |             [1] CLASSIC GAME       [2] DAILY CHALLENGE                            |\n";
-    cout << "  |             [3] TOURNAMENT         [4] PLAYER LEADERBOARD                         |\n";
+    cout << "  |             [1] CLASSIC GAME       [2] DAILY CHALLENGE                           |\n";
+    cout << "  |             [3] TOURNAMENT         [4] PLAYER LEADERBOARD                        |\n";
     cout << "  |                                                                                  |\n";
     setTextColor(14);
-    cout << "  |                    +--------------------------+                                    |\n";
-    cout << "  |                    |   PRESS ENTER TO START  |                                    |\n";
-    cout << "  |                    +--------------------------+                                    |\n";
+    cout << "  |                    +--------------------------+                                  |\n";
+    cout << "  |                    |   PRESS ENTER TO START  |                                   |\n";
+    cout << "  |                    +--------------------------+                                  |\n";
     cout << "  |                                                                                  |\n";
     setTextColor(11);
     cout << "  +==================================================================================+\n";
