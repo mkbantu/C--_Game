@@ -42,19 +42,30 @@ private:
     int copyrightDate_;
     bool checkedOut_;
     Genre genre_;
+    int rentalFee_;
+    int salePrice_;
+    int damageFee_;
+    int totalCopies_;
+    int availableCopies_;
 
 public:
     // Default constructor: an empty book that is not checked out.
     Book()
         : isbn_(""), title_(""), author_(""), copyrightDate_(0),
-          checkedOut_(false), genre_(Genre::fiction)
+          checkedOut_(false), genre_(Genre::fiction),
+          rentalFee_(0), salePrice_(0), damageFee_(0),
+          totalCopies_(0), availableCopies_(0)
     {
     }
 
-    // Parameterized constructor: creates a book that is not checked out.
-    Book(string isbn, string title, string author, int copyrightDate, Genre genre)
+    // Parameterized constructor: creates a book with its fees/prices
+    // and inventory copies. All copies start available on the shelf.
+    Book(string isbn, string title, string author, int copyrightDate, Genre genre,
+         int rentalFee, int salePrice, int damageFee, int copies)
         : isbn_(isbn), title_(title), author_(author),
-          copyrightDate_(copyrightDate), checkedOut_(false), genre_(genre)
+          copyrightDate_(copyrightDate), checkedOut_(false), genre_(genre),
+          rentalFee_(rentalFee), salePrice_(salePrice), damageFee_(damageFee),
+          totalCopies_(copies), availableCopies_(copies)
     {
     }
 
@@ -65,12 +76,54 @@ public:
     int copyrightDate() const { return copyrightDate_; }
     Genre genre() const { return genre_; }
     bool isCheckedOut() const { return checkedOut_; }
+    int rentalFee() const { return rentalFee_; }
+    int salePrice() const { return salePrice_; }
+    int damageFee() const { return damageFee_; }
+    int totalCopies() const { return totalCopies_; }
+    int availableCopies() const { return availableCopies_; }
+    bool hasAvailableCopy() const { return availableCopies_ > 0; }
 
-    // Mark this book as checked out.
-    void checkOut() { checkedOut_ = true; }
+    // Rent one copy: one fewer copy is available on the shelf.
+    void checkOut()
+    {
+        if (availableCopies_ > 0)
+        {
+            availableCopies_--;
+            checkedOut_ = availableCopies_ < totalCopies_;
+        }
+    }
 
-    // Mark this book as checked in (returned).
-    void checkIn() { checkedOut_ = false; }
+    // Return one copy: one more copy is available on the shelf.
+    void checkIn()
+    {
+        if (availableCopies_ < totalCopies_)
+        {
+            availableCopies_++;
+            checkedOut_ = availableCopies_ < totalCopies_;
+        }
+    }
+
+    // Sell one available copy: the library owns one copy fewer.
+    void sellCopy()
+    {
+        if (availableCopies_ > 0)
+        {
+            availableCopies_--;
+            totalCopies_--;
+            checkedOut_ = availableCopies_ < totalCopies_;
+        }
+    }
+
+    // Add more copies of this same book to the inventory.
+    void addCopies(int copies)
+    {
+        if (copies > 0)
+        {
+            totalCopies_ += copies;
+            availableCopies_ += copies;
+            checkedOut_ = availableCopies_ < totalCopies_;
+        }
+    }
 
     // Two books are equal when they have the same ISBN.
     bool operator==(const Book &other) const
@@ -83,13 +136,19 @@ public:
         return isbn_ != other.isbn_;
     }
 
-    // Print title, author, ISBN, and genre, each on its own line.
+    // Print title, author, ISBN, and genre, each on its own line,
+    // followed by the private-library inventory and price details.
     friend ostream &operator<<(ostream &os, const Book &book)
     {
         os << "Title: " << book.title_ << "\n";
         os << "Author: " << book.author_ << "\n";
         os << "ISBN: " << book.isbn_ << "\n";
-        os << "Genre: " << genreName(book.genre_);
+        os << "Genre: " << genreName(book.genre_) << "\n";
+        os << "Copies available: " << book.availableCopies_
+           << "/" << book.totalCopies_ << "\n";
+        os << "Rental fee: " << book.rentalFee_ << "\n";
+        os << "Sale price: " << book.salePrice_ << "\n";
+        os << "Damage fee: " << book.damageFee_;
         return os;
     }
 };
@@ -255,9 +314,12 @@ void showOpeningScreen()
 int main()
 {
     showOpeningScreen();
-    Book first("978-1", "The Example", "Jane Doe", 2020, Genre::fiction);
-    Book sameIsbn("978-1", "A Different Title", "Someone Else", 2021, Genre::nonfiction);
-    Book other("978-2", "Real Facts", "John Smith", 2019, Genre::nonfiction);
+    Book first("978-1", "The Example", "Jane Doe", 2020, Genre::fiction,
+               5, 40, 15, 2);
+    Book sameIsbn("978-1", "A Different Title", "Someone Else", 2021, Genre::nonfiction,
+                  5, 40, 15, 1);
+    Book other("978-2", "Real Facts", "John Smith", 2019, Genre::nonfiction,
+               3, 25, 10, 1);
 
     cout << first << "\n\n";
 
@@ -270,12 +332,21 @@ int main()
 
     cout << "\nChecked out before checkOut(): "
          << (first.isCheckedOut() ? "yes" : "no") << "\n";
+    cout << "Copies available before checkOut(): "
+         << first.availableCopies() << "/" << first.totalCopies() << "\n";
     first.checkOut();
     cout << "Checked out after checkOut(): "
          << (first.isCheckedOut() ? "yes" : "no") << "\n";
+    cout << "Copies available after checkOut(): "
+         << first.availableCopies() << "/" << first.totalCopies() << "\n";
     first.checkIn();
     cout << "Checked out after checkIn(): "
          << (first.isCheckedOut() ? "yes" : "no") << "\n";
+    cout << "Copies available after checkIn(): "
+         << first.availableCopies() << "/" << first.totalCopies() << "\n";
+    first.sellCopy();
+    cout << "Copies after selling one copy: "
+         << first.availableCopies() << "/" << first.totalCopies() << "\n";
 
     Patron alice("Alice", "C001", 0);
     Patron bob("Bob", "C002", 25);
