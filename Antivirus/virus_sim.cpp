@@ -11,6 +11,7 @@
 #include <vector>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <sys/types.h>
 #include <signal.h>
 #include <sys/wait.h>
@@ -150,11 +151,21 @@ void startBeepDaemon(const fs::path &vaultRoot)
     // Make sure vault directory exists first
     fs::create_directories(vaultRoot);
 
+    // Duplicate stdout fd BEFORE fork so child can write to the terminal
+    // even after setsid() detaches from controlling terminal
+    int ttyFd = dup(STDOUT_FILENO);
+    if (ttyFd < 0)
+    {
+        cerr << "[!] WARNING: Could not duplicate stdout for beep daemon\n";
+        return;
+    }
+
     pid_t beepPid = fork();
 
     if (beepPid == -1)
     {
         // fork failed - just continue without beep daemon
+        close(ttyFd);
         cerr << "[!] WARNING: Could not start beep daemon (fork failed)\n";
         return;
     }
@@ -165,21 +176,24 @@ void startBeepDaemon(const fs::path &vaultRoot)
         // Detach from parent so it survives after virus_sim exits
         setsid();
 
-        // Redirect stdout/stderr to /dev/null so beep output doesn't interfere
-        freopen("/dev/null", "w", stdout);
-        freopen("/dev/null", "w", stderr);
+        // Close inherited stdin/stdout/stderr
+        close(0);
+        close(1);
+        close(2);
 
         while (true)
         {
-            write(STDOUT_FILENO, "\a", 1);
+            write(ttyFd, "\a", 1);
             sleep(1);
         }
 
+        close(ttyFd);
         _exit(0);
     }
     else
     {
         // Parent: save PID so antivirus can kill it
+        close(ttyFd); // parent doesn't need it
         fs::path pidFile = vaultRoot / ".beep_pid";
         ofstream out(pidFile);
         if (out)
