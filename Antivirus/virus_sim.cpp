@@ -1,21 +1,14 @@
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <string>
-#include <chrono>
-#include <thread>
-#include <random>
-#include <atomic>
 #include <mutex>
+#include <random>
+#include <string>
+#include <thread>
 #include <vector>
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <sys/ioctl.h>
-#include <unistd.h>
-#endif
 
 namespace fs = std::filesystem;
 using namespace std;
@@ -29,23 +22,9 @@ const string CLEAR  = "\033[2J\033[H";
 const string HIDE_CURSOR = "\033[?25l";
 const string SHOW_CURSOR = "\033[?25h";
 
-struct TermSize { int rows; int cols; };
-
-TermSize getTerminalSize()
-{
-#ifdef _WIN32
-    CONSOLE_SCREEN_BUFFER_INFO csbi;
-    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi))
-        return { csbi.srWindow.Bottom - csbi.srWindow.Top + 1,
-                 csbi.srWindow.Right - csbi.srWindow.Left + 1 };
-    return { 30, 80 };
-#else
-    struct winsize w;
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0)
-        return { (int)w.ws_row, (int)w.ws_col };
-    return { 30, 80 };
-#endif
-}
+// Default terminal size (works on both Linux and Windows)
+const int DEFAULT_ROWS = 25;
+const int DEFAULT_COLS = 80;
 
 mt19937 rng(chrono::steady_clock::now().time_since_epoch().count());
 atomic<bool> keepRain{true};
@@ -84,7 +63,7 @@ void initColumns(int cols, int rows)
     }
 }
 
-void drawMatrix(TermSize ts)
+void drawMatrix(int cols, int rows)
 {
     string frame;
     frame += CLEAR;
@@ -98,18 +77,18 @@ void drawMatrix(TermSize ts)
         col.counter = 0;
 
         col.y++;
-        if (col.y > ts.rows + col.length)
+        if (col.y > rows + col.length)
         {
             col.y = -col.length;
-            col.x = rng() % ts.cols;
+            col.x = rng() % cols;
             col.speed = 1 + rng() % 3;
-            col.length = 5 + rng() % ts.rows;
+            col.length = 5 + rng() % rows;
         }
 
         for (int i = 0; i < col.length; ++i)
         {
             int charY = col.y - i;
-            if (charY < 0 || charY >= ts.rows) continue;
+            if (charY < 0 || charY >= rows) continue;
             frame += "\033[" + to_string(charY + 1) + ";" + to_string(col.x + 1) + "H";
             if (i == 0)
                 frame += GREEN + randomChar() + RESET;
@@ -122,12 +101,12 @@ void drawMatrix(TermSize ts)
     cout << frame << flush;
 }
 
-void matrixRainThread(TermSize ts)
+void matrixRainThread(int cols, int rows)
 {
-    initColumns(ts.cols, ts.rows);
+    initColumns(cols, rows);
     while (keepRain.load())
     {
-        drawMatrix(ts);
+        drawMatrix(cols, rows);
         this_thread::sleep_for(chrono::milliseconds(40));
     }
 }
@@ -155,21 +134,17 @@ void moveAndHide(const fs::path &root, const fs::path &file, const fs::path &vau
     cout << GREEN << "[+] MOVED & HIDDEN: " << RESET << rel << "\n";
 }
 
-#ifdef _WIN32
-void playBeep()
-{
-    Beep(800, 200);  // frequency 800Hz, duration 200ms
-}
-#else
+// Bell character works on both Linux and Windows terminals
 void playBeep()
 {
     cout << "\a" << flush;
 }
-#endif
 
 int main()
 {
-    TermSize ts = getTerminalSize();
+    const int cols = DEFAULT_COLS;
+    const int rows = DEFAULT_ROWS;
+
     cout << CLEAR << HIDE_CURSOR;
 
     fs::path root = fs::current_path();
@@ -177,11 +152,11 @@ int main()
     string vaultPrefix = vaultRoot.string();
 
     // Start background Matrix rain filling screen
-    thread rainThread(matrixRainThread, ts);
+    thread rainThread(matrixRainThread, cols, rows);
 
     {
         lock_guard<mutex> lock(coutMutex);
-        cout << "\033[" << (ts.rows/2) << ";" << (ts.cols/2 - 20) << "H";
+        cout << "\033[" << (rows/2) << ";" << (cols/2 - 20) << "H";
         cout << GREEN << "SYSTEM INFILTRATION MODULE v1.0" << RESET << "\n";
         cout << DIM << "SCANNING FILESYSTEM..." << RESET << flush;
     }
