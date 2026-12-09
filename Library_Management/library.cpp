@@ -1,5 +1,9 @@
+#include <algorithm>
 #include <iostream>
 #include <string>
+#include <sys/ioctl.h>
+#include <unistd.h>
+#include <vector>
 
 using namespace std;
 
@@ -293,20 +297,111 @@ public:
     }
 };
 
-// Show the opening (welcome) screen when the program starts.
+struct TerminalSize
+{
+    int width;
+    int height;
+};
+
+// Ask the terminal how many columns and rows are currently visible.
+// Falls back to a standard 80 x 24 terminal when detection is not possible.
+TerminalSize getTerminalSize()
+{
+    TerminalSize size{80, 24};
+    winsize ws{};
+
+    const int fds[] = {STDOUT_FILENO, STDERR_FILENO, STDIN_FILENO};
+    for (int fd : fds)
+    {
+        if (ioctl(fd, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0)
+        {
+            size.width = ws.ws_col;
+            size.height = ws.ws_row;
+            break;
+        }
+    }
+
+    return size;
+}
+
+// Clear the visible screen and move the cursor back to the top-left.
+void clearScreen()
+{
+    cout << "\033[2J\033[H" << flush;
+}
+
+string fitToWidth(const string &text, int width)
+{
+    if (width <= 0)
+        return "";
+    if (static_cast<int>(text.size()) <= width)
+        return text;
+    return text.substr(0, width);
+}
+
+string centerText(const string &text, int width)
+{
+    string fitted = fitToWidth(text, width);
+    int padding = width - static_cast<int>(fitted.size());
+    int left = padding / 2;
+    int right = padding - left;
+    return string(left, ' ') + fitted + string(right, ' ');
+}
+
+string paddedLine(const string &text, int width)
+{
+    string line = fitToWidth("  " + text, width);
+    if (static_cast<int>(line.size()) < width)
+        line += string(width - static_cast<int>(line.size()), ' ');
+    return line;
+}
+
+// Show the opening (welcome) screen, sized to fit the visible terminal
+// without scrolling. On shorter terminals it uses a compact version.
 void showOpeningScreen()
 {
-    cout << "========================================\n";
-    cout << "     LIBRARY MANAGEMENT SYSTEM\n";
-    cout << "========================================\n";
-    cout << "  Welcome! Borrow, return, and track\n";
-    cout << "  books with ease.\n";
-    cout << "----------------------------------------\n";
-    cout << "  Books        : add and list books\n";
-    cout << "  Patrons      : register and view fees\n";
-    cout << "  Borrow/Return: check books out and in\n";
-    cout << "  Transactions : view borrowing history\n";
-    cout << "========================================\n\n";
+    clearScreen();
+
+    TerminalSize size = getTerminalSize();
+    int width = size.width > 4 ? min(size.width - 2, 60) : size.width;
+    if (width < 1)
+        width = 1;
+
+    string title = "LIBRARY MANAGEMENT SYSTEM";
+    if (static_cast<int>(title.size()) > width)
+        title = "LIBRARY SYSTEM";
+    if (static_cast<int>(title.size()) > width)
+        title = "LIBRARY";
+
+    string border(width, '=');
+    vector<string> lines;
+
+    lines.push_back(border);
+    lines.push_back(centerText(title, width));
+    lines.push_back(border);
+    lines.push_back(centerText("Welcome!", width));
+
+    if (size.height >= 10)
+    {
+        lines.push_back(string(width, '-'));
+        lines.push_back(paddedLine("Books: add and list books", width));
+        lines.push_back(paddedLine("Patrons: register and view fees", width));
+        lines.push_back(paddedLine("Borrow/Return: rent and return books", width));
+        lines.push_back(paddedLine("Transactions: view borrowing history", width));
+    }
+
+    lines.push_back(border);
+
+    if (static_cast<int>(lines.size()) > size.height)
+        lines.resize(max(0, size.height));
+
+    for (size_t i = 0; i < lines.size(); i++)
+    {
+        cout << lines[i];
+        if (i + 1 < lines.size())
+            cout << "\n";
+    }
+    cout << flush;
 }
 
 // Temporary demo main: will be replaced/extended when Transaction
@@ -314,6 +409,7 @@ void showOpeningScreen()
 int main()
 {
     showOpeningScreen();
+    cout << "\n\n";
     Book first("978-1", "The Example", "Jane Doe", 2020, Genre::fiction,
                5, 40, 15, 2);
     Book sameIsbn("978-1", "A Different Title", "Someone Else", 2021, Genre::nonfiction,
