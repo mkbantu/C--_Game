@@ -246,8 +246,8 @@ private:
 
         char numbers[3][3] = {
             {'1', '2', '3'},
-                {'4', '5', '6'},
-                {'7', '8', '9'}
+            {'4', '5', '6'},
+            {'7', '8', '9'}
         };
 
         for (int i = 0; i < 3; i++) {
@@ -298,8 +298,8 @@ private:
         for (int i = 0; i < 3; i++) {
 
             if (board[i][0] == mark &&
-                board[i][1] == mark &&
-                board[i][2] == mark) {
+            board[i][1] == mark &&
+            board[i][2] == mark) {
 
                 return true;
             }
@@ -309,8 +309,8 @@ private:
         for (int j = 0; j < 3; j++) {
 
             if (board[0][j] == mark &&
-                board[1][j] == mark &&
-                board[2][j] == mark) {
+            board[1][j] == mark &&
+            board[2][j] == mark) {
 
                 return true;
             }
@@ -318,15 +318,15 @@ private:
 
         // Check the two diagonals
         if (board[0][0] == mark &&
-            board[1][1] == mark &&
-            board[2][2] == mark) {
+        board[1][1] == mark &&
+        board[2][2] == mark) {
 
             return true;
         }
 
         if (board[0][2] == mark &&
-            board[1][1] == mark &&
-            board[2][0] == mark) {
+        board[1][1] == mark &&
+        board[2][0] == mark) {
 
             return true;
         }
@@ -346,7 +346,7 @@ private:
 
                 // Numbers indicate empty positions
                 if (board[i][j] >= '1' &&
-                    board[i][j] <= '9') {
+                board[i][j] <= '9') {
 
                     return false;
                 }
@@ -412,7 +412,7 @@ private:
 
             // Check whether the selected position is empty
             if (board[row][col] >= '1' &&
-                board[row][col] <= '9') {
+            board[row][col] <= '9') {
 
                 board[row][col] = mark;
                 break;
@@ -433,7 +433,7 @@ private:
             for (int j = 0; j < 3; j++) {
 
                 if (board[i][j] >= '1' &&
-                    board[i][j] <= '9') {
+                board[i][j] <= '9') {
 
                     char previous = board[i][j];
 
@@ -484,7 +484,7 @@ private:
                 for (int j = 0; j < 3; j++) {
 
                     if (board[i][j] >= '1' &&
-                        board[i][j] <= '9') {
+                    board[i][j] <= '9') {
 
                         char previous = board[i][j];
 
@@ -513,7 +513,7 @@ private:
                 for (int j = 0; j < 3; j++) {
 
                     if (board[i][j] >= '1' &&
-                        board[i][j] <= '9') {
+                    board[i][j] <= '9') {
 
                         char previous = board[i][j];
 
@@ -549,7 +549,7 @@ private:
             for (int j = 0; j < 3; j++) {
 
                 if (board[i][j] >= '1' &&
-                    board[i][j] <= '9') {
+                board[i][j] <= '9') {
 
                     available[count] = i * 3 + j + 1;
                     count++;
@@ -603,7 +603,7 @@ private:
             for (int j = 0; j < 3; j++) {
 
                 if (board[i][j] >= '1' &&
-                    board[i][j] <= '9') {
+                board[i][j] <= '9') {
 
                     char previous = board[i][j];
 
@@ -679,30 +679,30 @@ private:
 
         int level = calculateLevel(xp);
 
-        cout << "\nPlayer Level: " << level;
+        cout << "\nLevel: " << level;
 
         if (level == 1) {
-            cout << " - Beginner";
+            cout << " Beginner";
         }
 
         else if (level == 2) {
-            cout << " - Learner";
+            cout << " Learner";
         }
 
         else if (level == 3) {
-            cout << " - Strategist";
+            cout << " Strategist";
         }
 
         else if (level == 4) {
-            cout << " - Advanced Player";
+            cout << " Advanced Player";
         }
 
         else if (level == 5) {
-            cout << " - Expert";
+            cout << " Expert";
         }
 
         else {
-            cout << " - Master";
+            cout << " Master";
         }
 
         cout << "\nExperience Points: " << xp;
@@ -744,94 +744,76 @@ private:
         cout << "\n================================\n";
     }
 
+// FUNCTION 24: UPDATE GAME STATISTICS
 
-    // FUNCTION 24: UPDATE GAME STATISTICS
+void updateResults(int first, int second,
+                   char result, bool computerMode,
+                   int difficulty) {
 
+    // Record the completed game
+    players[first].gamesPlayed++;
 
-    void updateResults(int first, int second,
-        char result, bool computerMode,
-        int difficulty) {
+    if (!computerMode) {
+        players[second].gamesPlayed++;
+    }
 
-        // Both players participated in the game
-        players[first].gamesPlayed++;
+    // CASE 1: THE GAME IS A DRAW
+    if (result == 'D') {
 
-        if (!computerMode) {
-            players[second].gamesPlayed++;
-        }
-
-        if (result == 'D') {
-
-            players[first].draws++;
-            players[first].xp += 5;
-
-            if (!computerMode) {
-
-                players[second].draws++;
-                players[second].xp += 5;
-            }
-
-        }
-
-        else if (result == 'X') {
-
-            players[first].wins++;
-
-            // XP rewards depend on the computer difficulty
-            if (computerMode) {
-
-                players[first].xp += difficulty * 10;
-            }
-
-            else {
-
-                players[first].xp += 20;
-
-                players[second].losses++;
-                players[second].xp += 2;
-            }
-
-
-        }
-
-        else if (result == 'O') {
-
-            if (computerMode) {
-
-                players[first].losses++;
-                players[first].xp += 2;
-
-
-            }
-
-            else {
-
-                players[second].wins++;
-                players[first].losses++;
-
-                players[second].xp += 20;
-                players[first].xp += 2;
-
-            }
-        }
-
-        saveRecords();
-
-        cout << "\nUpdated player progress:\n";
-
-        displayLevel(players[first].xp);
+        players[first].draws++;
+        players[first].xp += 5;
 
         if (!computerMode) {
-            displayLevel(players[second].xp);
+            players[second].draws++;
+            players[second].xp += 5;
         }
     }
 
+    // CASE 2: PLAYER 1 WINS
+    else if (result == 'X') {
 
+        players[first].wins++;
 
+        if (computerMode) {
+
+            // XP depends on computer difficulty
+            players[first].xp += difficulty * 10;
+        }
+        else {
+
+            players[first].xp += 20;
+
+            players[second].losses++;
+            players[second].xp += 2;
+        }
+    }
+
+    // CASE 3: PLAYER 2 OR COMPUTER WINS
+    else if (result == 'O') {
+
+        if (computerMode) {
+
+            players[first].losses++;
+            players[first].xp += 2;
+        }
+        else {
+
+            players[second].wins++;
+            players[first].losses++;
+
+            players[second].xp += 20;
+            players[first].xp += 2;
+        }
+    }
+
+    // Save all updated records
+    saveRecords();
+}
     // FUNCTION 25: PLAY A COMPLETE MATCH
 
 
     void playMatch(int first, int second,
-        bool computerMode, int difficulty) {
+    bool computerMode, int difficulty) {
 
         // Store the decisions about playing another match
         char choice1 = 'N';
@@ -916,31 +898,34 @@ private:
                 }
             }
             
+            // Update statistics and award XP for the completed game
+            updateResults(first, second, result, computerMode, difficulty);
+
             cout << "\n========== UPDATED PLAYER PROGRESS ==========\n";
 
-if (computerMode) {
+            if (computerMode) {
 
-    // Human player versus computer
-    cout << "\nPLAYER: " << players[first].username << "\n";
-    cout << "---------------------------------------------\n";
+                // Human player versus computer
+                cout << "\n " << players[first].username << "\n";
+                cout << "---------------------------------------------\n";
 
-    displayLevel(players[first].xp);
-}
-else {
+                displayLevel(players[first].xp);
+            }
+            else {
 
-    // Human player versus human player
-    cout << "\nPLAYER 1: " << players[first].username << "\n";
-    cout << "---------------------------------------------\n";
+                // Human player versus human player
+                cout << "\n " << players[first].username << "\n";
+                cout << "---------------------------------------------\n";
 
-    displayLevel(players[first].xp);
+                displayLevel(players[first].xp);
 
-    cout << "\nPLAYER 2: " << players[second].username << "\n";
-    cout << "---------------------------------------------\n";
+                cout << "\n " << players[second].username << "\n";
+                cout << "---------------------------------------------\n";
 
-    displayLevel(players[second].xp);
-}
+                displayLevel(players[second].xp);
+            }
 
-cout << "\n=============================================\n";
+            cout << "\n=============================================\n";
 
             // ========================================
             // ASK WHETHER TO PLAY ANOTHER MATCH
@@ -956,13 +941,13 @@ cout << "\n=============================================\n";
                     cin >> choice1;
 
                     if (choice1 != 'Y' && choice1 != 'y' &&
-                        choice1 != 'N' && choice1 != 'n') {
+                    choice1 != 'N' && choice1 != 'n') {
 
                         cout << "Invalid choice! Enter Y or N.\n";
                     }
 
                 } while (choice1 != 'Y' && choice1 != 'y' &&
-                    choice1 != 'N' && choice1 != 'n');
+                choice1 != 'N' && choice1 != 'n');
 
                 // Computer mode does not need a second decision
                 choice2 = 'N';
@@ -979,13 +964,13 @@ cout << "\n=============================================\n";
                     cin >> choice1;
 
                     if (choice1 != 'Y' && choice1 != 'y' &&
-                        choice1 != 'N' && choice1 != 'n') {
+                    choice1 != 'N' && choice1 != 'n') {
 
                         cout << "Invalid choice! Enter Y or N.\n";
                     }
 
                 } while (choice1 != 'Y' && choice1 != 'y' &&
-                    choice1 != 'N' && choice1 != 'n');
+                choice1 != 'N' && choice1 != 'n');
 
                 // Second human player makes a decision
                 do {
@@ -995,18 +980,18 @@ cout << "\n=============================================\n";
                     cin >> choice2;
 
                     if (choice2 != 'Y' && choice2 != 'y' &&
-                        choice2 != 'N' && choice2 != 'n') {
+                    choice2 != 'N' && choice2 != 'n') {
 
                         cout << "Invalid choice! Enter Y or N.\n";
                     }
 
                 } while (choice2 != 'Y' && choice2 != 'y' &&
-                    choice2 != 'N' && choice2 != 'n');
+                choice2 != 'N' && choice2 != 'n');
             }
 
             // Display the decisions
             if ((choice1 == 'Y' || choice1 == 'y') &&
-                (choice2 == 'Y' || choice2 == 'y')) {
+            (choice2 == 'Y' || choice2 == 'y')) {
 
                 cout << "\nBoth players agreed!";
                 cout << "\nStarting another match...\n";
@@ -1020,8 +1005,8 @@ cout << "\n=============================================\n";
             }
 
         } while (
-            (choice1 == 'Y' || choice1 == 'y') &&
-            (choice2 == 'Y' || choice2 == 'y')
+        (choice1 == 'Y' || choice1 == 'y') &&
+        (choice2 == 'Y' || choice2 == 'y')
         );
 
     }
@@ -1333,19 +1318,37 @@ public:
 
     void playGame() {
 
+        // Welcome screen shown once when the game starts
+        system("cls");
+
+        cout << "\n";
+        cout << "============================================================\n";
+        cout << "                WELCOME TO TIC TAC TOE GAME                 \n";
+        cout << "============================================================\n";
+        cout << "\nHello, player! We are glad to have you here.\n";
+        cout << "Every match whether you play with a friend or the computer.\n";
+        cout << "\nCreate your player profile to save your progress and earn Points called XP,";
+        cout << "\nwhen you come back you will continue to use your credentials,\n";
+        cout << "unlock achievements, solve puzzles, and climb the leaderboard.\n";
+        cout << "\nGood luck, think carefully, and have fun!\n";
+        cout << "\n============================================================\n";
+        cout << "\nPress ENTER to continue to the main menu...";
+        cin.get();
+
         int choice;
 
         do {
 
             system("cls");
 
-            cout << "\n                                    \n";
+            cout << "\n====================================\n";
             cout << "          TIC TAC TOE GAME";
             cout << "\n====================================\n";
 
-            cout << "\n1. Sign in to enjoy the game";
+            cout << "\n1. Sign in to Enjoy the game";
             cout << "\n2. View Global Leaderboard";
             cout << "\n3. Exit Game";
+            cout << "\n=====================================";
 
             choice = readNumber("\n\nChoose an option: ");
 
