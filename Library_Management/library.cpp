@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <cstdlib>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -1005,16 +1007,20 @@ void showOpeningScreen()
     lines.push_back(border);
     lines.push_back(centerText("Welcome!", width));
 
-    if (size.height >= 10)
+    if (size.height >= 11)
     {
         lines.push_back(string(width, '-'));
         lines.push_back(paddedLine("Books: add and list books", width));
         lines.push_back(paddedLine("Patrons: register and view fees", width));
-        lines.push_back(paddedLine("Borrow/Return: rent and return books", width));
-        lines.push_back(paddedLine("Transactions: view borrowing history", width));
+        lines.push_back(paddedLine("Rentals: rent, return, and bookings", width));
+        lines.push_back(paddedLine("Sales: sell books and pay fees", width));
+        lines.push_back(paddedLine("Reports: history and revenue", width));
     }
 
     lines.push_back(border);
+
+    if (size.height >= static_cast<int>(lines.size()) + 1)
+        lines.push_back(centerText("Press Enter to continue...", width));
 
     if (static_cast<int>(lines.size()) > size.height)
         lines.resize(max(0, size.height));
@@ -1028,205 +1034,576 @@ void showOpeningScreen()
     cout << flush;
 }
 
-// Temporary demo main: will be replaced/extended when Transaction
-// and Library are added. It only tests the Book and Patron classes.
+// Read one whole line. If input ends (for example, piped input is
+// exhausted), exit cleanly instead of looping forever.
+string readRawLine()
+{
+    string line;
+    if (!std::getline(cin, line))
+    {
+        cout << "\nEnd of input. Exiting program.\n";
+        exit(0);
+    }
+    return line;
+}
+
+string trimText(const string &text)
+{
+    size_t first = text.find_first_not_of(" \t\r");
+    if (first == string::npos)
+        return "";
+
+    size_t last = text.find_last_not_of(" \t\r");
+    return text.substr(first, last - first + 1);
+}
+
+string readLine(const string &prompt)
+{
+    cout << prompt << flush;
+    return trimText(readRawLine());
+}
+
+bool tryReadInt(const string &prompt, int &value)
+{
+    string text = readLine(prompt);
+    if (text.empty())
+        return false;
+
+    try
+    {
+        size_t used = 0;
+        value = stoi(text, &used);
+        return used == text.size();
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+int readInt(const string &prompt)
+{
+    int value = 0;
+    while (!tryReadInt(prompt, value))
+        cout << "Invalid number. Please try again.\n";
+    return value;
+}
+
+int readNonNegativeInt(const string &prompt)
+{
+    while (true)
+    {
+        int value = readInt(prompt);
+        if (value >= 0)
+            return value;
+        cout << "Please enter a value of 0 or more.\n";
+    }
+}
+
+void waitForEnter(const string &prompt = "Press Enter to continue...")
+{
+    cout << "\n" << prompt << flush;
+    readRawLine();
+}
+
+struct ScreenLayout
+{
+    TerminalSize size;
+    int width;
+};
+
+// Clear the screen, then draw a titled header sized to the terminal.
+ScreenLayout beginScreen(const string &title)
+{
+    clearScreen();
+
+    ScreenLayout screen;
+    screen.size = getTerminalSize();
+    screen.width = screen.size.width > 4
+                       ? min(screen.size.width - 2, 60)
+                       : max(1, screen.size.width);
+
+    cout << string(screen.width, '=') << "\n";
+    cout << centerText(title, screen.width) << "\n";
+    cout << string(screen.width, '=') << "\n";
+    return screen;
+}
+
+void printScreenLine(const ScreenLayout &screen, const string &text)
+{
+    cout << fitToWidth(text, screen.width) << "\n";
+}
+
+// Show lines one page at a time so long lists never scroll the screen.
+void paginateLines(const vector<string> &items, const string &title)
+{
+    vector<string> safeItems = items;
+    if (safeItems.empty())
+        safeItems.push_back("No records found.");
+
+    size_t page = 0;
+    while (true)
+    {
+        ScreenLayout screen = beginScreen(title);
+        int rowsPerPage = max(1, screen.size.height - 6);
+        size_t totalPages = (safeItems.size() + rowsPerPage - 1) / rowsPerPage;
+
+        if (page >= totalPages)
+            page = totalPages - 1;
+
+        size_t start = page * rowsPerPage;
+        size_t end = min(safeItems.size(), start + static_cast<size_t>(rowsPerPage));
+
+        for (size_t i = start; i < end; i++)
+            printScreenLine(screen, safeItems[i]);
+
+        cout << "Page " << page + 1 << " of " << totalPages << "\n";
+
+        if (page + 1 >= totalPages)
+        {
+            waitForEnter();
+            return;
+        }
+
+        string answer = readLine("Press Enter for next page, or Q to quit: ");
+        if (answer == "q" || answer == "Q")
+            return;
+
+        page++;
+    }
+}
+
+Genre readGenre()
+{
+    cout << "Genre:\n";
+    cout << "  1. Fiction\n";
+    cout << "  2. Nonfiction\n";
+    cout << "  3. Periodical\n";
+    cout << "  4. Biography\n";
+    cout << "  5. Children\n";
+
+    while (true)
+    {
+        int choice = readInt("Genre (1-5): ");
+        switch (choice)
+        {
+        case 1:
+            return Genre::fiction;
+        case 2:
+            return Genre::nonfiction;
+        case 3:
+            return Genre::periodical;
+        case 4:
+            return Genre::biography;
+        case 5:
+            return Genre::children;
+        default:
+            cout << "Invalid genre. Please enter a number from 1 to 5.\n";
+        }
+    }
+}
+
+Date readDate(const string &label)
+{
+    cout << label << "\n";
+    while (true)
+    {
+        int day = readInt(" Day (1-31): ");
+        int month = readInt(" Month (1-12): ");
+        int year = readInt(" Year: ");
+        if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1)
+            return Date(day, month, year);
+
+        cout << "Invalid date. Please try again.\n";
+    }
+}
+
+bool readYesNo(const string &prompt)
+{
+    while (true)
+    {
+        string answer = readLine(prompt + " (y/n): ");
+        if (answer == "y" || answer == "Y" || answer == "yes" || answer == "YES")
+            return true;
+        if (answer == "n" || answer == "N" || answer == "no" || answer == "NO")
+            return false;
+
+        cout << "Please enter y or n.\n";
+    }
+}
+
+void showBookList(const Library &library)
+{
+    vector<string> items;
+    for (const Book &book : library.books())
+    {
+        stringstream line;
+        line << book.isbn() << " | " << book.title() << " by " << book.author()
+             << " | " << genreName(book.genre())
+             << " | Copies " << book.availableCopies() << "/" << book.totalCopies()
+             << " | Rent " << book.rentalFee()
+             << " | Sale " << book.salePrice()
+             << " | Damage " << book.damageFee();
+        items.push_back(line.str());
+    }
+
+    paginateLines(items, "BOOK LIST");
+}
+
+void showPatronList(const Library &library)
+{
+    vector<string> items;
+    for (const Patron &patron : library.patrons())
+    {
+        stringstream line;
+        line << patron.name() << " [" << patron.cardNumber() << "]"
+             << " | Fees owed: " << patron.owedFees();
+        items.push_back(line.str());
+    }
+
+    paginateLines(items, "PATRON LIST");
+}
+
+void showTransactionList(const Library &library)
+{
+    vector<string> items;
+    for (const Transaction &transaction : library.transactions())
+    {
+        stringstream line;
+        line << transaction;
+        items.push_back(line.str());
+    }
+
+    paginateLines(items, "TRANSACTION HISTORY");
+}
+
+void showDebtors(const Library &library)
+{
+    vector<string> names = library.patronsWithFees();
+    if (names.empty())
+        names.push_back("No patrons owe fees.");
+
+    paginateLines(names, "PATRONS WHO OWE FEES");
+}
+
+void showRevenueReport(const Library &library)
+{
+    int totalCopies = 0;
+    int availableCopies = 0;
+    int activeBookings = 0;
+    int outstandingFees = 0;
+
+    for (const Book &book : library.books())
+    {
+        totalCopies += book.totalCopies();
+        availableCopies += book.availableCopies();
+        activeBookings += library.activeBookingCount(book.isbn());
+    }
+    for (const Patron &patron : library.patrons())
+        outstandingFees += patron.owedFees();
+
+    vector<string> items;
+    items.push_back("Collected revenue: " + to_string(library.totalRevenue()));
+    items.push_back("Outstanding patron fees: " + to_string(outstandingFees));
+    items.push_back("Books in catalogue: " + to_string(library.books().size()));
+    items.push_back("Total copies owned: " + to_string(totalCopies));
+    items.push_back("Copies available: " + to_string(availableCopies));
+    items.push_back("Copies rented out: " + to_string(totalCopies - availableCopies));
+    items.push_back("Active bookings: " + to_string(activeBookings));
+    items.push_back("Patrons registered: " + to_string(library.patrons().size()));
+    items.push_back("Transactions recorded: " + to_string(library.transactions().size()));
+
+    paginateLines(items, "REVENUE REPORT");
+}
+
+void addBookScreen(Library &library)
+{
+    beginScreen("ADD A BOOK");
+
+    string isbn = readLine("ISBN: ");
+    string title = readLine("Title: ");
+    string author = readLine("Author: ");
+    int year = readInt("Copyright year: ");
+    Genre genre = readGenre();
+    int rentalFee = readNonNegativeInt("Rental fee: ");
+    int salePrice = readNonNegativeInt("Sale price: ");
+    int damageFee = readNonNegativeInt("Damage fee: ");
+
+    int copies = 0;
+    while (copies <= 0)
+    {
+        copies = readInt("Number of copies: ");
+        if (copies <= 0)
+            cout << "A book must have at least one copy.\n";
+    }
+
+    Book book(isbn, title, author, year, genre, rentalFee, salePrice, damageFee, copies);
+    if (library.addBook(book))
+        cout << "Book added: \"" << title << "\"\n";
+
+    waitForEnter();
+}
+
+void addPatronScreen(Library &library)
+{
+    beginScreen("ADD A PATRON");
+
+    string name = readLine("Name: ");
+    string cardNumber = readLine("Card number: ");
+    int fees = readNonNegativeInt("Fees owed (0 if none): ");
+
+    Patron patron(name, cardNumber, fees);
+    if (library.addPatron(patron))
+        cout << "Patron added: " << name << " [" << cardNumber << "]\n";
+
+    waitForEnter();
+}
+
+void rentBookScreen(Library &library)
+{
+    beginScreen("RENT A BOOK");
+
+    string isbn = readLine("ISBN: ");
+    string cardNumber = readLine("Card number: ");
+    Date date = readDate("Rental date:");
+
+    library.checkOutBook(isbn, cardNumber, date);
+    waitForEnter();
+}
+
+void returnBookScreen(Library &library)
+{
+    beginScreen("RETURN A BOOK");
+
+    string isbn = readLine("ISBN: ");
+    string cardNumber = readLine("Card number: ");
+    Date date = readDate("Return date:");
+    bool damaged = readYesNo("Was the book damaged?");
+
+    library.checkInBook(isbn, cardNumber, date, damaged);
+    waitForEnter();
+}
+
+void makeBookingScreen(Library &library)
+{
+    beginScreen("MAKE A BOOKING");
+
+    string isbn = readLine("ISBN: ");
+    string cardNumber = readLine("Card number: ");
+    Date date = readDate("Booking date:");
+
+    library.makeBooking(isbn, cardNumber, date);
+    waitForEnter();
+}
+
+void cancelBookingScreen(Library &library)
+{
+    beginScreen("CANCEL A BOOKING");
+
+    string isbn = readLine("ISBN: ");
+    string cardNumber = readLine("Card number: ");
+    Date date = readDate("Cancellation date:");
+
+    library.cancelBooking(isbn, cardNumber, date);
+    waitForEnter();
+}
+
+void sellBookScreen(Library &library)
+{
+    beginScreen("SELL A BOOK");
+
+    string isbn = readLine("ISBN: ");
+    string cardNumber = readLine("Card number: ");
+    Date date = readDate("Sale date:");
+
+    library.sellBook(isbn, cardNumber, date);
+    waitForEnter();
+}
+
+void payFeesScreen(Library &library)
+{
+    beginScreen("PAY FEES");
+
+    string cardNumber = readLine("Card number: ");
+    int amount = readInt("Amount to pay: ");
+    Date date = readDate("Payment date:");
+
+    library.payFees(cardNumber, amount, date);
+    waitForEnter();
+}
+
+void booksMenu(Library &library)
+{
+    while (true)
+    {
+        ScreenLayout screen = beginScreen("BOOKS");
+        printScreenLine(screen, "  1. Add a book");
+        printScreenLine(screen, "  2. List books");
+        printScreenLine(screen, "  0. Back to main menu");
+
+        int choice = readInt("Choose an option: ");
+        if (choice == 0)
+            return;
+        else if (choice == 1)
+            addBookScreen(library);
+        else if (choice == 2)
+            showBookList(library);
+        else
+        {
+            cout << "Invalid option. Please choose 0, 1, or 2.\n";
+            waitForEnter();
+        }
+    }
+}
+
+void patronsMenu(Library &library)
+{
+    while (true)
+    {
+        ScreenLayout screen = beginScreen("PATRONS");
+        printScreenLine(screen, "  1. Add a patron");
+        printScreenLine(screen, "  2. List patrons");
+        printScreenLine(screen, "  3. Patrons who owe fees");
+        printScreenLine(screen, "  0. Back to main menu");
+
+        int choice = readInt("Choose an option: ");
+        if (choice == 0)
+            return;
+        else if (choice == 1)
+            addPatronScreen(library);
+        else if (choice == 2)
+            showPatronList(library);
+        else if (choice == 3)
+            showDebtors(library);
+        else
+        {
+            cout << "Invalid option. Please choose 0, 1, 2, or 3.\n";
+            waitForEnter();
+        }
+    }
+}
+
+void rentalsMenu(Library &library)
+{
+    while (true)
+    {
+        ScreenLayout screen = beginScreen("RENTALS AND BOOKINGS");
+        printScreenLine(screen, "  1. Rent a book");
+        printScreenLine(screen, "  2. Return a book");
+        printScreenLine(screen, "  3. Make a booking");
+        printScreenLine(screen, "  4. Cancel a booking");
+        printScreenLine(screen, "  0. Back to main menu");
+
+        int choice = readInt("Choose an option: ");
+        if (choice == 0)
+            return;
+        else if (choice == 1)
+            rentBookScreen(library);
+        else if (choice == 2)
+            returnBookScreen(library);
+        else if (choice == 3)
+            makeBookingScreen(library);
+        else if (choice == 4)
+            cancelBookingScreen(library);
+        else
+        {
+            cout << "Invalid option. Please choose 0, 1, 2, 3, or 4.\n";
+            waitForEnter();
+        }
+    }
+}
+
+void salesPaymentsMenu(Library &library)
+{
+    while (true)
+    {
+        ScreenLayout screen = beginScreen("SALES AND PAYMENTS");
+        printScreenLine(screen, "  1. Sell a book");
+        printScreenLine(screen, "  2. Pay fees");
+        printScreenLine(screen, "  0. Back to main menu");
+
+        int choice = readInt("Choose an option: ");
+        if (choice == 0)
+            return;
+        else if (choice == 1)
+            sellBookScreen(library);
+        else if (choice == 2)
+            payFeesScreen(library);
+        else
+        {
+            cout << "Invalid option. Please choose 0, 1, or 2.\n";
+            waitForEnter();
+        }
+    }
+}
+
+void reportsMenu(Library &library)
+{
+    while (true)
+    {
+        ScreenLayout screen = beginScreen("REPORTS");
+        printScreenLine(screen, "  1. Transaction history");
+        printScreenLine(screen, "  2. Revenue report");
+        printScreenLine(screen, "  0. Back to main menu");
+
+        int choice = readInt("Choose an option: ");
+        if (choice == 0)
+            return;
+        else if (choice == 1)
+            showTransactionList(library);
+        else if (choice == 2)
+            showRevenueReport(library);
+        else
+        {
+            cout << "Invalid option. Please choose 0, 1, or 2.\n";
+            waitForEnter();
+        }
+    }
+}
+
+void runMainMenu(Library &library)
+{
+    while (true)
+    {
+        ScreenLayout screen = beginScreen("MAIN MENU");
+        printScreenLine(screen, "  1. Books");
+        printScreenLine(screen, "  2. Patrons");
+        printScreenLine(screen, "  3. Rentals and bookings");
+        printScreenLine(screen, "  4. Sales and payments");
+        printScreenLine(screen, "  5. Reports");
+        printScreenLine(screen, "  0. Exit");
+
+        int choice = readInt("Choose an option: ");
+        if (choice == 0)
+            return;
+        else if (choice == 1)
+            booksMenu(library);
+        else if (choice == 2)
+            patronsMenu(library);
+        else if (choice == 3)
+            rentalsMenu(library);
+        else if (choice == 4)
+            salesPaymentsMenu(library);
+        else if (choice == 5)
+            reportsMenu(library);
+        else
+        {
+            cout << "Invalid option. Please choose 0 to 5.\n";
+            waitForEnter();
+        }
+    }
+}
+
 int main()
 {
-    showOpeningScreen();
-    cout << "\n\n";
-    Book first("978-1", "The Example", "Jane Doe", 2020, Genre::fiction,
-               5, 40, 15, 2);
-    Book sameIsbn("978-1", "A Different Title", "Someone Else", 2021, Genre::nonfiction,
-                  5, 40, 15, 1);
-    Book other("978-2", "Real Facts", "John Smith", 2019, Genre::nonfiction,
-               3, 25, 10, 1);
-
-    cout << first << "\n\n";
-
-    cout << "first == sameIsbn (same ISBN): "
-         << (first == sameIsbn ? "true" : "false") << "\n";
-    cout << "first == other (different ISBN): "
-         << (first == other ? "true" : "false") << "\n";
-    cout << "first != other (different ISBN): "
-         << (first != other ? "true" : "false") << "\n";
-
-    cout << "\nChecked out before checkOut(): "
-         << (first.isCheckedOut() ? "yes" : "no") << "\n";
-    cout << "Copies available before checkOut(): "
-         << first.availableCopies() << "/" << first.totalCopies() << "\n";
-    first.checkOut();
-    cout << "Checked out after checkOut(): "
-         << (first.isCheckedOut() ? "yes" : "no") << "\n";
-    cout << "Copies available after checkOut(): "
-         << first.availableCopies() << "/" << first.totalCopies() << "\n";
-    first.checkIn();
-    cout << "Checked out after checkIn(): "
-         << (first.isCheckedOut() ? "yes" : "no") << "\n";
-    cout << "Copies available after checkIn(): "
-         << first.availableCopies() << "/" << first.totalCopies() << "\n";
-    first.sellCopy();
-    cout << "Copies after selling one copy: "
-         << first.availableCopies() << "/" << first.totalCopies() << "\n";
-
-    Patron alice("Alice", "C001", 0);
-    Patron bob("Bob", "C002", 25);
-
-    cout << "\nPatron: " << alice.name()
-         << ", card: " << alice.cardNumber()
-         << ", fees owed: " << alice.owedFees() << "\n";
-    cout << "Alice owes fees: "
-         << (alice.owesFees() ? "yes" : "no") << "\n";
-    cout << "Bob owes fees: "
-         << (bob.owesFees() ? "yes" : "no") << "\n";
-
-    bob.setFees(0);
-    cout << "Bob owes fees after setFees(0): "
-         << (bob.owesFees() ? "yes" : "no") << "\n";
-
-    Date rentedOn(9, 1, 2026);
-    Date dueOn = rentedOn.addMonths(1);
-    Date returnedOn(12, 2, 2026);
-
-    cout << "\nRented on: " << rentedOn << "\n";
-    cout << "Due on (one month later): " << dueOn << "\n";
-    cout << "Returned on: " << returnedOn << "\n";
-    cout << "Days late: " << dueOn.daysUntil(returnedOn) << "\n";
-
-    Transaction rental(first, alice, Activity::checkOut, rentedOn, dueOn, first.rentalFee());
-    Transaction booking(other, bob, Activity::booking, rentedOn);
-    Transaction sale(other, alice, Activity::sale, rentedOn, rentedOn, other.salePrice());
-    Transaction payment(other, bob, Activity::payment, returnedOn, returnedOn, 25);
-
-    cout << "\nTransactions:\n";
-    cout << rental << "\n";
-    cout << booking << "\n";
-    cout << sale << "\n";
-    cout << payment << "\n";
-
     Library library;
-    Book dune("978-3", "Dune", "Frank Herbert", 1965, Genre::fiction,
-              5, 40, 15, 2);
-    Book duneMoreCopies("978-3", "Dune", "Frank Herbert", 1965, Genre::fiction,
-                        5, 40, 15, 1);
-    Patron carol("Carol", "C003", 0);
-    Patron dave("Dave", "C004", 10);
 
-    cout << "\nLibrary test:\n";
-    library.addBook(dune);
-    library.addBook(duneMoreCopies);
-    library.addPatron(carol);
-    library.addPatron(dave);
-    bool duplicatePatronAdded = library.addPatron(carol);
+    showOpeningScreen();
+    readRawLine(); // Opening screen already asks the user to press Enter.
 
-    cout << "Books stored: " << library.books().size() << "\n";
-    cout << "Dune copies (available/total): "
-         << library.books()[0].availableCopies() << "/"
-         << library.books()[0].totalCopies() << "\n";
-    cout << "Patrons stored: " << library.patrons().size() << "\n";
-    cout << "Duplicate patron added: "
-         << (duplicatePatronAdded ? "yes" : "no") << "\n";
-    cout << "Transactions stored: " << library.transactions().size() << "\n";
-    cout << "Revenue collected: " << library.totalRevenue() << "\n";
-    cout << "Patrons who owe fees:";
-    for (const string &name : library.patronsWithFees())
-        cout << " " << name;
-    cout << "\n";
+    runMainMenu(library);
 
-    cout << "\nRent test:\n";
-    library.checkOutBook("978-3", "C003", rentedOn);
-    library.checkOutBook("978-3", "C003", rentedOn);
-    library.checkOutBook("978-3", "C003", rentedOn);
-    library.checkOutBook("978-3", "C003", rentedOn);
-    library.checkOutBook("978-3", "C004", rentedOn);
-    library.checkOutBook("999", "C003", rentedOn);
-    library.checkOutBook("978-3", "C999", rentedOn);
-
-    cout << "Dune copies after rent test: "
-         << library.books()[0].availableCopies() << "/"
-         << library.books()[0].totalCopies() << "\n";
-    cout << "Carol active rentals: " << library.activeRentalCount("C003") << "\n";
-    cout << "Transactions stored: " << library.transactions().size() << "\n";
-    cout << "Revenue collected: " << library.totalRevenue() << "\n";
-
-    cout << "\nReturn test:\n";
-    library.checkInBook("978-3", "C003", returnedOn, false);
-    library.checkInBook("978-3", "C003", returnedOn, true);
-    library.checkInBook("978-3", "C003", dueOn, false);
-    library.checkInBook("978-3", "C004", dueOn, false);
-
-    cout << "Dune copies after return test: "
-         << library.books()[0].availableCopies() << "/"
-         << library.books()[0].totalCopies() << "\n";
-    cout << "Carol active rentals: " << library.activeRentalCount("C003") << "\n";
-    cout << "Transactions stored: " << library.transactions().size() << "\n";
-    cout << "Revenue collected: " << library.totalRevenue() << "\n";
-    cout << "Patrons who owe fees:";
-    for (const string &name : library.patronsWithFees())
-        cout << " " << name;
-    cout << "\n";
-
-    Patron eve("Eve", "C005", 0);
-    Patron frank("Frank", "C006", 0);
-    Patron grace("Grace", "C007", 0);
-    library.addPatron(eve);
-    library.addPatron(frank);
-    library.addPatron(grace);
-
-    cout << "\nBooking test:\n";
-    library.checkOutBook("978-3", "C005", rentedOn);
-    library.checkOutBook("978-3", "C005", rentedOn);
-    library.checkOutBook("978-3", "C006", rentedOn);
-    library.makeBooking("978-3", "C007", rentedOn);
-    library.makeBooking("978-3", "C007", rentedOn);
-    library.makeBooking("978-3", "C004", rentedOn);
-    library.checkOutBook("978-3", "C007", rentedOn);
-    library.checkInBook("978-3", "C006", dueOn, false);
-    library.checkOutBook("978-3", "C005", rentedOn);
-    library.cancelBooking("978-3", "C007", dueOn);
-    library.checkOutBook("978-3", "C007", rentedOn);
-    library.cancelBooking("978-3", "C004", dueOn);
-    library.checkOutBook("978-3", "C007", rentedOn);
-
-    cout << "Dune copies after booking test: "
-         << library.books()[0].availableCopies() << "/"
-         << library.books()[0].totalCopies() << "\n";
-    cout << "Grace active rentals: " << library.activeRentalCount("C007") << "\n";
-    cout << "Active Dune bookings: " << library.activeBookingCount("978-3") << "\n";
-    cout << "Transactions stored: " << library.transactions().size() << "\n";
-    cout << "Revenue collected: " << library.totalRevenue() << "\n";
-
-    Book foundation("978-4", "Foundation", "Isaac Asimov", 1951, Genre::fiction,
-                    4, 25, 10, 2);
-    library.addBook(foundation);
-
-    cout << "\nSale test:\n";
-    library.sellBook("978-4", "C005", rentedOn);
-    library.sellBook("978-4", "C007", rentedOn);
-    library.sellBook("978-4", "C005", rentedOn);
-    library.sellBook("999", "C005", rentedOn);
-    library.sellBook("978-4", "C999", rentedOn);
-
-    cout << "Books stored: " << library.books().size() << "\n";
-    cout << "Foundation copies after sale test: "
-         << library.books()[1].availableCopies() << "/"
-         << library.books()[1].totalCopies() << "\n";
-    cout << "Transactions stored: " << library.transactions().size() << "\n";
-    cout << "Revenue collected: " << library.totalRevenue() << "\n";
-
-    cout << "\nPayment test:\n";
-    library.payFees("C003", 21, returnedOn);
-    library.payFees("C003", 1, returnedOn);
-    library.payFees("C004", 5, returnedOn);
-    library.payFees("C004", 6, returnedOn);
-    library.payFees("C004", 5, returnedOn);
-    library.payFees("C999", 1, returnedOn);
-
-    cout << "Transactions stored: " << library.transactions().size() << "\n";
-    cout << "Revenue collected: " << library.totalRevenue() << "\n";
-    cout << "Patrons who owe fees:";
-    for (const string &name : library.patronsWithFees())
-        cout << " " << name;
-    cout << "\n";
-
+    clearScreen();
+    cout << "Thank you for using the Library Management System.\n";
     return 0;
 }
