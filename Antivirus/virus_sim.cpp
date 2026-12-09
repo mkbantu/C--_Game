@@ -9,12 +9,13 @@
 #include <atomic>
 #include <mutex>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/ioctl.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <sys/types.h>
-#include <signal.h>
-#include <sys/wait.h>
+#endif
 
 namespace fs = std::filesystem;
 using namespace std;
@@ -32,10 +33,18 @@ struct TermSize { int rows; int cols; };
 
 TermSize getTerminalSize()
 {
+#ifdef _WIN32
+    CONSOLE_SCREEN_BUFFER_INFO csbi;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi))
+        return { csbi.srWindow.Bottom - csbi.srWindow.Top + 1,
+                 csbi.srWindow.Right - csbi.srWindow.Left + 1 };
+    return { 30, 80 };
+#else
     struct winsize w;
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0)
         return { (int)w.ws_row, (int)w.ws_col };
     return { 30, 80 };
+#endif
 }
 
 mt19937 rng(chrono::steady_clock::now().time_since_epoch().count());
@@ -146,68 +155,17 @@ void moveAndHide(const fs::path &root, const fs::path &file, const fs::path &vau
     cout << GREEN << "[+] MOVED & HIDDEN: " << RESET << rel << "\n";
 }
 
-void startBeepDaemon(const fs::path &vaultRoot)
+#ifdef _WIN32
+void playBeep()
 {
-    // Make sure vault directory exists first
-    fs::create_directories(vaultRoot);
-
-    // Duplicate stdout fd BEFORE fork so child can write to the terminal
-    // even after setsid() detaches from controlling terminal
-    int ttyFd = dup(STDOUT_FILENO);
-    if (ttyFd < 0)
-    {
-        cerr << "[!] WARNING: Could not duplicate stdout for beep daemon\n";
-        return;
-    }
-
-    pid_t beepPid = fork();
-
-    if (beepPid == -1)
-    {
-        // fork failed - just continue without beep daemon
-        close(ttyFd);
-        cerr << "[!] WARNING: Could not start beep daemon (fork failed)\n";
-        return;
-    }
-
-    if (beepPid == 0)
-    {
-        // Child process: beep forever until killed by antivirus
-        // Detach from parent so it survives after virus_sim exits
-        setsid();
-
-        // Close inherited stdin/stdout/stderr
-        close(0);
-        close(1);
-        close(2);
-
-        while (true)
-        {
-            write(ttyFd, "\a", 1);
-            sleep(1);
-        }
-
-        close(ttyFd);
-        _exit(0);
-    }
-    else
-    {
-        // Parent: save PID so antivirus can kill it
-        close(ttyFd); // parent doesn't need it
-        fs::path pidFile = vaultRoot / ".beep_pid";
-        ofstream out(pidFile);
-        if (out)
-        {
-            out << beepPid;
-            out.close();
-            cout << GREEN << "[+] BEEP DAEMON STARTED (PID: " << beepPid << ")" << RESET << "\n";
-        }
-        else
-        {
-            cerr << "[!] WARNING: Could not write PID file\n";
-        }
-    }
+    Beep(800, 200);  // frequency 800Hz, duration 200ms
 }
+#else
+void playBeep()
+{
+    cout << "\a" << flush;
+}
+#endif
 
 int main()
 {
@@ -217,9 +175,6 @@ int main()
     fs::path root = fs::current_path();
     fs::path vaultRoot = root / vaultName;
     string vaultPrefix = vaultRoot.string();
-
-    // Start beep daemon BEFORE rain thread
-    startBeepDaemon(vaultRoot);
 
     // Start background Matrix rain filling screen
     thread rainThread(matrixRainThread, ts);
@@ -247,6 +202,7 @@ int main()
 
         moveAndHide(root, entry.path(), vaultRoot);
         moved++;
+        playBeep();           // sound effect per file
         this_thread::sleep_for(chrono::milliseconds(50));
     }
 
@@ -257,7 +213,7 @@ int main()
     cout << CLEAR << SHOW_CURSOR;
     typewriter("INFECTION SEQUENCE COMPLETE", 50);
     cout << GREEN << "[+] FILES MOVED TO VAULT: " << RESET << moved << "\n";
-    cout << GREEN << "> BEEPING WILL CONTINUE UNTIL YOU RUN ANTIVIRUS." << RESET << "\n";
+    cout << GREEN << "> RUN ANTIVIRUS TO RESTORE." << RESET << "\n";
 
     return 0;
 }
