@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Library Management System
+Comment=Run the Library Management System in a terminal
+Exec=/usr/bin/gnome-terminal -- /home/mukundabantu/Projects/C++_Game/Library_Management/library
+Icon=utilities-terminal
+Terminal=false
+Categories=Office;Education;
+StartupNotify=true
