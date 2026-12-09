@@ -1,3 +1,8 @@
+// Enhanced Hangman Game - C++17 (Windows / Visual Studio)
+// Keeps the original single-player, player-vs-player, timer, hints,
+// score history and difficulty features, and adds profiles, achievements,
+// leaderboard, combos, daily challenge, power-ups and tournaments.
+
 #include <iostream>
 #include <string>
 #include <vector>
@@ -14,6 +19,9 @@
 #include <iomanip>
 #include <conio.h>
 #include <windows.h>
+#include <thread>
+#include <atomic>
+#include <mutex>
 
 using namespace std;
 using namespace std::chrono;
@@ -51,6 +59,9 @@ struct GameResult {
 
 map<string, Profile> profiles;
 
+// ---------------- CONSOLE DISPLAY ----------------
+void setTextColor(WORD color);
+
 // ---------------- BASIC HELPERS ----------------
 
 void pauseScreen(const string& message = "Press any key to continue...") {
@@ -79,7 +90,22 @@ string readName(const string& prompt) {
     }
 }
 
-void clearScreen() { system("cls"); }
+// Enter 0 at player-name setup screens to return to the previous menu.
+string readNameOrBack(const string& prompt) {
+    string name;
+    while (true) {
+        cout << prompt;
+        cin >> name;
+        if (name == "0") return "";
+        if (!name.empty()) return name;
+        cout << "Name cannot be empty.\n";
+    }
+}
+
+void clearScreen() {
+    system("cls");
+    setTextColor(7);
+}
 
 // Enter 0 at selection screens to return to the previous screen.
 int readIntOrBack(const string& prompt, int minimum, int maximum) {
@@ -224,7 +250,7 @@ void displayProfiles() {
              << "\nBest streak: " << p.bestWinStreak
              << "\nAchievements: " << p.achievements.size() << "\n";
     }
-    pauseScreen();
+    pauseScreen("Press any key to return to the main menu...");
 }
 
 void displayAchievements() {
@@ -243,7 +269,7 @@ void displayAchievements() {
         else for (const string& a : entry.second.achievements) cout << "[" << a << "] ";
         cout << "\n";
     }
-    pauseScreen();
+    pauseScreen("Press any key to return to the main menu...");
 }
 
 void displayLeaderboard() {
@@ -262,7 +288,7 @@ void displayLeaderboard() {
              << setw(14) << entry.second.bestScore << entry.second.wins << "\n";
     }
     if (ranking.empty()) cout << "No leaderboard entries yet.\n";
-    pauseScreen();
+    pauseScreen("Press any key to return to the main menu...");
 }
 
 // ---------------- HANGMAN WORDS / CATEGORIES ----------------
@@ -292,9 +318,9 @@ vector<string> chooseCategory(string& categoryName) {
 Difficulty chooseDifficulty() {
     clearScreen();
     cout << "\nSELECT LEVEL\n"
-         << "1. Easy   - 8 mistakes, 120 seconds\n"
-         << "2. Medium - 6 mistakes, 90 seconds\n"
-         << "3. Hard   - 4 mistakes, 60 seconds\n"
+         << "1. Easy   (8 mistakes, 120 seconds)\n"
+         << "2. Medium (6 mistakes, 90 seconds)\n"
+         << "3. Hard   (4 mistakes, 60 seconds)\n"
          << "0. Back\n";
     int choice = readIntOrBack("Choose difficulty: ", 1, 3);
     clearScreen();
@@ -456,8 +482,9 @@ bool useHint(string& hidden, const string& word, string& guessed, int& hintsRema
 void usePowerUp(int& extraLives, int& bonusTime, bool& doubleNext, bool& powerUpUsed,
                 bool timerMode, bool& timerStarted, steady_clock::time_point& deadline) {
     if (powerUpUsed) { cout << "You have already used your power-up this game.\n"; return; }
-    cout << "\nPOWER-UP MENU\n1. Extra life (+1 mistake allowed)\n2. Time boost (+15 seconds)\n3. Double points on next correct guess\n";
-    int choice = readInt("Choose power-up: ", 1, 3);
+    cout << "\nPOWER-UP MENU\n1. Extra life (+1 mistake allowed)\n2. Time boost (+15 seconds)\n3. Double points on next correct guess\n0. Back to game\n";
+    int choice = readIntOrBack("Choose power-up: ", 1, 3);
+    if (choice == 0) return;
     if (choice == 1) { ++extraLives; cout << "Extra life activated!\n"; }
     else if (choice == 2) {
         bonusTime += 15;
@@ -489,7 +516,7 @@ void displayHistory() {
     cout << "\n============== SCORE HISTORY ==============\n";
     if (!file) cout << "No score history yet.\n";
     else { bool any = false; while (getline(file, line)) { cout << line << '\n'; any = true; } if (!any) cout << "No games recorded yet.\n"; }
-    pauseScreen();
+    pauseScreen("Press any key to return to the main menu...");
 }
 
 // ---------------- CORE GAME ROUND ----------------
@@ -507,7 +534,7 @@ GameResult playRound(const string& player, const string& word, const string& mod
     clearScreen();
     cout << "\nPLAYER: " << player << "\n";
     cout << "MODE: " << modeName << "\n";
-    cout << "DIFFICULTY: " << level.name << "\n";
+    cout << "LEVEL: " << level.name << "\n";
     cout << "MISTAKES ALLOWED: " << level.maxMistakes << "\n";
     cout << "HINTS AVAILABLE: " << hintsRemaining << "\n";
     cout << "HINT: Press ? to reveal ONE hidden letter and receive a clue (-10 points).\n";
@@ -597,13 +624,16 @@ void playClassic() {
     clearScreen();
     string player, word, category;
     if (mode == 1) {
-        player = readName("Enter player name: ");
+        player = readNameOrBack("Enter player name (0 to go back): ");
+        if (player.empty()) return;
         vector<string> words = chooseCategory(category);
         if (words.empty()) return;
         word = words[rand() % words.size()];
     } else {
-        string player1 = readName("Player 1 name: ");
-        player = readName("Player 2 name (guesser): ");
+        string player1 = readNameOrBack("Player 1 name (0 to go back): ");
+        if (player1.empty()) return;
+        player = readNameOrBack("Player 2 name (0 to go back): ");
+        if (player.empty()) return;
         clearScreen();
         cout << player1 << ", enter a secret word for " << player << ".\n";
         word = enterSecretWord();
@@ -638,7 +668,11 @@ void playClassic() {
 
 void playDailyChallenge() {
     clearScreen();
-    string player = readName("Enter player name for today's challenge: ");
+    cout << "\nDAILY CHALLENGE\n"
+         << "A new shared word is selected for today's date.\n"
+         << "0. Back to main menu\n\n";
+    string player = readNameOrBack("Enter player name (0 to go back): ");
+    if (player.empty()) return;
     vector<string> all;
     all.insert(all.end(), animals.begin(), animals.end());
     all.insert(all.end(), movies.begin(), movies.end());
@@ -654,38 +688,89 @@ void playDailyChallenge() {
 }
 
 void playTournament() {
-    clearScreen();
-    int count = readInt("Number of tournament players (2-6): ", 2, 6);
+    int count = 0;
     vector<string> players;
-    map<string, int> tournamentScores;
-    for (int i = 0; i < count; ++i) {
-        string name = readName("Enter player " + to_string(i + 1) + " name: ");
-        players.push_back(name);
-        tournamentScores[name] = 0;
-    }
-    clearScreen();
-    int rounds = readInt("Number of rounds (1-5): ", 1, 5);
-    clearScreen();
+    int rounds = 0;
     string category;
-    vector<string> words = chooseCategory(category);
-    if (words.empty()) return;
+    vector<string> words;
+
+    // Step 1: player count. Enter 0 to return to the main menu.
+    while (true) {
+        clearScreen();
+        cout << "\nMULTIPLAYER TOURNAMENT\n"
+             << "Choose how many players will compete.\n"
+             << "2-6. Number of players\n"
+             << "0. Back to main menu\n";
+        count = readIntOrBack("Choose player count: ", 2, 6);
+        if (count == 0) return;
+
+        // Step 2: player names. Enter 0 to go back to player count.
+        players.clear();
+        bool goBackToCount = false;
+        for (int i = 0; i < count; ++i) {
+            clearScreen();
+            cout << "\nTOURNAMENT PLAYERS (" << i + 1 << " of " << count << ")\n"
+                 << "Enter each player's name.\n"
+                 << "Type 0 to go back to player count.\n";
+            string name;
+            cout << "Player " << i + 1 << " name: ";
+            cin >> name;
+            if (name == "0") {
+                goBackToCount = true;
+                break;
+            }
+            players.push_back(name);
+        }
+        if (goBackToCount) continue;
+
+        // Step 3: number of rounds. Enter 0 to edit player names.
+        clearScreen();
+        cout << "\nTOURNAMENT ROUNDS\n"
+             << "Choose how many rounds will be played.\n"
+             << "1-5. Number of rounds\n"
+             << "0. Back to player names\n";
+        rounds = readIntOrBack("Choose rounds: ", 1, 5);
+        if (rounds == 0) continue;
+
+        // Step 4: category. The category screen's 0 option returns here.
+        words = chooseCategory(category);
+        if (words.empty()) continue;
+        break;
+    }
+
+    map<string, int> tournamentScores;
+    for (const string& player : players) tournamentScores[player] = 0;
+
     for (int r = 1; r <= rounds; ++r) {
-        cout << "\n========== TOURNAMENT ROUND " << r << " ==========\n";
+        clearScreen();
+        cout << "\n========== TOURNAMENT ROUND " << r << " of " << rounds << " ==========\n";
         string roundWord = words[rand() % words.size()];
         for (const string& player : players) {
-            cout << "\nPass the keyboard to " << player << ".\n";
+            clearScreen();
+            cout << "TOURNAMENT ROUND " << r << "\n"
+                 << "Current player: " << player << "\n"
+                 << "Pass the keyboard to this player.\n";
             pauseScreen("Press any key when ready...");
-            GameResult result = playRound(player, roundWord, "Tournament Round " + to_string(r), {"Tournament", 6, 90}, true, 1);
+            GameResult result = playRound(player, roundWord,
+                "Tournament Round " + to_string(r), {"Tournament", 6, 90}, true, 1);
             tournamentScores[player] += result.score;
         }
     }
+
+    clearScreen();
     cout << "\n=============== TOURNAMENT RESULTS ===============\n";
     vector<pair<string, int>> ranking(tournamentScores.begin(), tournamentScores.end());
-    sort(ranking.begin(), ranking.end(), [](const pair<string, int>& a, const pair<string, int>& b) { return a.second > b.second; });
+    sort(ranking.begin(), ranking.end(), [](const pair<string, int>& a, const pair<string, int>& b) {
+        return a.second > b.second;
+    });
     for (size_t i = 0; i < ranking.size(); ++i)
         cout << i + 1 << ". " << ranking[i].first << " - " << ranking[i].second << " points\n";
-    if (!ranking.empty()) { cout << "TOURNAMENT WINNER: " << ranking.front().first << "!\n"; unlockAchievement(ranking.front().first, "Tournament Champion"); soundEffect("win"); }
-    pauseScreen();
+    if (!ranking.empty()) {
+        cout << "TOURNAMENT WINNER: " << ranking.front().first << "!\n";
+        unlockAchievement(ranking.front().first, "Tournament Champion");
+        soundEffect("win");
+    }
+    pauseScreen("Press any key to return to the main menu...");
 }
 
 // ---------------- LANDING PAGE ----------------
@@ -695,48 +780,45 @@ void setTextColor(WORD color) {
 }
 
 void showLandingPage() {
-    clearScreen();
+    system("cls");
 
-    // A compact, colorful welcome screen. Press Enter to open the main menu.
-    setTextColor(11); // Bright cyan
-    cout << "\n";
+    setTextColor(11);
     cout << "  +==================================================================================+\n";
     cout << "  |                                                                                  |\n";
-    setTextColor(14); // Bright yellow
-    cout << "  |   || H   H || AAAAA || N   N || GGGGG || M   M || AAAAA || N   N ||  |\n";
-    cout << "  |   || H   H || A   A || NN  N || G     || MM MM || A   A || NN  N ||  |\n";
-    cout << "  |   || HHHHH || AAAAA || N N N || G  GG || M M M || AAAAA || N N N ||  |\n";
-    cout << "  |   || H   H || A   A || N  NN || G   G || M   M || A   A || N  NN ||  |\n";
-    cout << "  |   || H   H || A   A || N   N || GGGGG || M   M || A   A || N   N ||  |\n";
+    setTextColor(14);
+    cout << "  |       H   H    AAAAA    N   N    GGGGG    M   M    AAAAA    N   N                |\n";
+    cout << "  |       H   H    A   A    NN  N    G        MM MM    A   A    NN  N                |\n";
+    cout << "  |       HHHHH    AAAAA    N N N    G  GG    M M M    AAAAA    N N N                |\n";
+    cout << "  |       H   H    A   A    N  NN    G   G    M   M    A   A    N  NN                |\n";
+    cout << "  |       H   H    A   A    N   N    GGGGG    M   M    A   A    N   N                |\n";
     setTextColor(11);
     cout << "  |                                                                                  |\n";
-    cout << "  |                         THE WORD-GUESSING CHALLENGE                               |\n";
+    cout << "  |                         THE WORD-GUESSING CHALLENGE                              |\n";
     cout << "  |                                                                                  |\n";
-    setTextColor(10); // Bright green
-    cout << "  |             GUESS WORDS  *  EARN POINTS  *  UNLOCK ACHIEVEMENTS                   |\n";
+    setTextColor(10);
+    cout << "  |             GUESS WORDS  *  EARN POINTS  *  UNLOCK ACHIEVEMENTS                  |\n";
     cout << "  |                                                                                  |\n";
-    setTextColor(7); // Normal light gray
-    cout << "  |             [1] CLASSIC GAME       [2] DAILY CHALLENGE                            |\n";
-    cout << "  |             [3] TOURNAMENT         [4] PLAYER LEADERBOARD                         |\n";
+    setTextColor(7);
+    cout << "  |             [1] CLASSIC GAME       [2] DAILY CHALLENGE                           |\n";
+    cout << "  |             [3] TOURNAMENT         [4] PLAYER LEADERBOARD                        |\n";
     cout << "  |                                                                                  |\n";
     setTextColor(14);
-    cout << "  |                    +--------------------------+                                    |\n";
-    cout << "  |                    |   PRESS ENTER TO START  |                                    |\n";
-    cout << "  |                    +--------------------------+                                    |\n";
-    setTextColor(11);
+    cout << "  |                    +--------------------------+                                  |\n";
+    cout << "  |                    |   PRESS ENTER TO START  |                                   |\n";
+    cout << "  |                    +--------------------------+                                  |\n";
     cout << "  |                                                                                  |\n";
+    setTextColor(11);
     cout << "  +==================================================================================+\n";
     setTextColor(8);
     cout << "\n                         A little word. A big challenge.\n";
     setTextColor(7);
     cout << "\n                         Waiting for Enter..." << flush;
 
-    // Ignore other keys; Enter is the only key that opens the menu.
     while (_getch() != '\r') {
-        // Keep waiting for Enter.
+        // Wait for Enter to open the main menu.
     }
-    soundEffect("correct");
-    clearScreen();
+    setTextColor(7);
+    system("cls");
 }
 
 // ---------------- MAIN MENU ----------------
@@ -744,7 +826,7 @@ void showLandingPage() {
 int main() {
     srand(static_cast<unsigned int>(time(nullptr)));
     loadProfiles();
-    showLandingPage();
+    showLandingPage();          // Show the original landing page before the menu.
     while (true) {
         clearScreen();
         cout << "\n              WELCOME TO HANGMAN\n"
