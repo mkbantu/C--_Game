@@ -467,6 +467,81 @@ public:
         return names;
     }
 
+    // Count this patron's books that are currently rented out.
+    // A rental is active when its check-out has no matching check-in yet.
+    int activeRentalCount(const string &cardNumber) const
+    {
+        int active = 0;
+
+        for (const Transaction &transaction : transactions_)
+        {
+            if (transaction.patron().cardNumber() != cardNumber)
+                continue;
+
+            if (transaction.activity() == Activity::checkOut)
+                active++;
+            else if (transaction.activity() == Activity::checkIn)
+                active--;
+        }
+
+        return active;
+    }
+
+    // Rent one copy of a book to a patron for one month.
+    // Checks that the book and patron exist, the patron owes no fees,
+    // the patron has fewer than 3 active rentals, and a copy is available.
+    bool checkOutBook(const string &isbn, const string &cardNumber, const Date &date)
+    {
+        int bookIndex = findBook(isbn);
+        if (bookIndex == -1)
+        {
+            cout << "Error: book with ISBN " << isbn << " is not in the library.\n";
+            return false;
+        }
+
+        int patronIndex = findPatron(cardNumber);
+        if (patronIndex == -1)
+        {
+            cout << "Error: patron with card " << cardNumber << " is not in the library.\n";
+            return false;
+        }
+
+        if (patrons_[patronIndex].owesFees())
+        {
+            cout << "Error: " << patrons_[patronIndex].name()
+                 << " owes fees and cannot rent a book.\n";
+            return false;
+        }
+
+        if (activeRentalCount(cardNumber) >= 3)
+        {
+            cout << "Error: " << patrons_[patronIndex].name()
+                 << " already has 3 books rented out (the maximum).\n";
+            return false;
+        }
+
+        if (!books_[bookIndex].hasAvailableCopy())
+        {
+            cout << "Error: no copies of \"" << books_[bookIndex].title()
+                 << "\" are currently available.\n";
+            return false;
+        }
+
+        Date dueDate = date.addMonths(1);
+        books_[bookIndex].checkOut();
+        totalRevenue_ += books_[bookIndex].rentalFee();
+
+        Transaction transaction(books_[bookIndex], patrons_[patronIndex],
+                                Activity::checkOut, date, dueDate,
+                                books_[bookIndex].rentalFee());
+        transactions_.push_back(transaction);
+
+        cout << "Rented: \"" << books_[bookIndex].title() << "\" to "
+             << patrons_[patronIndex].name() << ", due " << dueDate
+             << ", rental fee " << books_[bookIndex].rentalFee() << "\n";
+        return true;
+    }
+
     // Accessors so the rest of the program can display library state.
     const vector<Book> &books() const { return books_; }
     const vector<Patron> &patrons() const { return patrons_; }
@@ -684,6 +759,22 @@ int main()
     for (const string &name : library.patronsWithFees())
         cout << " " << name;
     cout << "\n";
+
+    cout << "\nRent test:\n";
+    library.checkOutBook("978-3", "C003", rentedOn);
+    library.checkOutBook("978-3", "C003", rentedOn);
+    library.checkOutBook("978-3", "C003", rentedOn);
+    library.checkOutBook("978-3", "C003", rentedOn);
+    library.checkOutBook("978-3", "C004", rentedOn);
+    library.checkOutBook("999", "C003", rentedOn);
+    library.checkOutBook("978-3", "C999", rentedOn);
+
+    cout << "Dune copies after rent test: "
+         << library.books()[0].availableCopies() << "/"
+         << library.books()[0].totalCopies() << "\n";
+    cout << "Carol active rentals: " << library.activeRentalCount("C003") << "\n";
+    cout << "Transactions stored: " << library.transactions().size() << "\n";
+    cout << "Revenue collected: " << library.totalRevenue() << "\n";
 
     return 0;
 }
