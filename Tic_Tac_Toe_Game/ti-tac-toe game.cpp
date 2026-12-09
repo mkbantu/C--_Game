@@ -915,10 +915,32 @@ private:
                     << " wins!\n";
                 }
             }
+            
+            cout << "\n========== UPDATED PLAYER PROGRESS ==========\n";
 
-            // Update all relevant player records
-            updateResults(first, second, result,
-                computerMode, difficulty);
+if (computerMode) {
+
+    // Human player versus computer
+    cout << "\nPLAYER: " << players[first].username << "\n";
+    cout << "---------------------------------------------\n";
+
+    displayLevel(players[first].xp);
+}
+else {
+
+    // Human player versus human player
+    cout << "\nPLAYER 1: " << players[first].username << "\n";
+    cout << "---------------------------------------------\n";
+
+    displayLevel(players[first].xp);
+
+    cout << "\nPLAYER 2: " << players[second].username << "\n";
+    cout << "---------------------------------------------\n";
+
+    displayLevel(players[second].xp);
+}
+
+cout << "\n=============================================\n";
 
             // ========================================
             // ASK WHETHER TO PLAY ANOTHER MATCH
