@@ -1099,47 +1099,25 @@ void showOpeningScreen()
     if (width < 1)
         width = 1;
 
-    // Big title (default color), stacked so it fits within the screen width.
-    for (const char *word : {"LIBRARY", "MANAGEMENT", "SYSTEM"})
-    {
-        vector<string> rows = bigFontRows(string(word));
-
-        bool fits = true;
-        for (const string &line : rows)
-        {
-            if (static_cast<int>(line.size()) > width)
-            {
-                fits = false;
-                break;
-            }
-        }
-
-        if (fits)
-        {
-            for (const string &line : rows)
-                cout << centerText(line, width) << "\n";
-        }
-        else
-        {
-            cout << centerText(word, width) << "\n";
-        }
-    }
-    cout << "\n";
-
-    // ASCII book illustration (default color).
-    const vector<string> book = {
-        "       ___________",
-        "      /           \\",
-        "     |             |",
-        "     |   BOOK      |",
-        "     |             |",
-        "     |_____________|",
-        "     |_____________|",
-        "    /             /",
-        "   /_____________/"
+    // Big book illustration (default color) in place of the title text.
+    const vector<string> bigBook = {
+        "        ____________________________",
+        "       /                            /",
+        "      /                            /",
+        "     /                            /",
+        "    |                            |",
+        "    |   L I B R A R Y            |",
+        "    |   M A N A G E M E N T      |",
+        "    |   S Y S T E M              |",
+        "    |                            |",
+        "    |____________________________|",
+        "    |____________________________|",
+        "     \\                            \\",
+        "      \\                            \\",
+        "       \\____________________________\\"
     };
 
-    for (const string &line : book)
+    for (const string &line : bigBook)
         cout << centerText(line, width) << "\n";
     cout << "\n";
 
