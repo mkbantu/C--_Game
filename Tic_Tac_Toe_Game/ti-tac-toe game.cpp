@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdlib>
+#include <sstream>
 #include <fstream>   // Allows us to save and load player information
 using namespace std;
 
@@ -18,6 +19,7 @@ struct PlayerStats {
     int draws;
     int xp;
     int puzzlesSolved;
+    bool puzzleCompleted[5];
 };
 
 // Main game class
@@ -127,6 +129,10 @@ private:
         players[position].draws = 0;
         players[position].xp = 0;
         players[position].puzzlesSolved = 0;
+        
+        for (int i = 0; i < 5; i++) {
+            players[position].puzzleCompleted[i] = false;
+        }
 
         totalPlayers++;
 
@@ -136,69 +142,107 @@ private:
     }
 
 
+// FUNCTION 5: LOAD PREVIOUS PLAYER RECORDS
 
-    // FUNCTION 5: LOAD PREVIOUS PLAYER RECORDS
+void loadRecords() {
 
+    ifstream file("tic_tac_toe_stats.txt");
 
-    void loadRecords() {
+    if (!file) {
+        return;
+    }
 
-        ifstream file("tic_tac_toe_stats.txt");
+    totalPlayers = 0;
 
-        // If the file does not exist, the game starts
-        // with an empty player database.
-        if (!file) {
-            return;
+    string line;
+
+    while (totalPlayers < MAX_PLAYERS && getline(file, line)) {
+
+        if (line.empty()) {
+            continue;
         }
 
-        totalPlayers = 0;
+        PlayerStats p = {};
 
-        while (totalPlayers < MAX_PLAYERS) {
+        stringstream record(line);
 
-            PlayerStats p;
+        // Read the original seven fields
+        if (!(record >> p.username
+                     >> p.gamesPlayed
+                     >> p.wins
+                     >> p.losses
+                     >> p.draws
+                     >> p.xp
+                     >> p.puzzlesSolved)) {
 
-            if (!(file >> p.username
-            >> p.gamesPlayed
-            >> p.wins
-            >> p.losses
-            >> p.draws
-            >> p.xp
-            >> p.puzzlesSolved)) {
+            continue;
+        }
+
+        // Initially make all five puzzles available
+        for (int i = 0; i < 5; i++) {
+            p.puzzleCompleted[i] = false;
+        }
+
+        // Read the five new puzzle completion records
+        bool hasPuzzleRecords = true;
+
+        for (int i = 0; i < 5; i++) {
+
+            int completed;
+
+            if (!(record >> completed)) {
+                hasPuzzleRecords = false;
                 break;
             }
 
-            players[totalPlayers] = p;
-            totalPlayers++;
+            p.puzzleCompleted[i] = (completed == 1);
         }
 
-        file.close();
+        // Old records only stored one puzzle.
+        // Protect the old puzzle's reward from being earned again.
+        if (!hasPuzzleRecords && p.puzzlesSolved > 0) {
+            p.puzzleCompleted[0] = true;
+        }
+
+        players[totalPlayers] = p;
+        totalPlayers++;
     }
 
+    file.close();
+}
 
-    // FUNCTION 6: SAVE PLAYER RECORDS
 
+// FUNCTION 6: SAVE PLAYER RECORDS
 
-    void saveRecords() {
+void saveRecords() {
 
-        ofstream file("tic_tac_toe_stats.txt");
+    ofstream file("tic_tac_toe_stats.txt");
 
-        if (!file) {
-            cout << "\nUnable to save player records!\n";
-            return;
-        }
-
-        for (int i = 0; i < totalPlayers; i++) {
-
-            file << players[i].username << " "
-            << players[i].gamesPlayed << " "
-            << players[i].wins << " "
-            << players[i].losses << " "
-            << players[i].draws << " "
-            << players[i].xp << " "
-            << players[i].puzzlesSolved << endl;
-        }
-
-        file.close();
+    if (!file) {
+        cout << "\nUnable to save player records!\n";
+        return;
     }
+
+    for (int i = 0; i < totalPlayers; i++) {
+
+        file << players[i].username << " "
+             << players[i].gamesPlayed << " "
+             << players[i].wins << " "
+             << players[i].losses << " "
+             << players[i].draws << " "
+             << players[i].xp << " "
+             << players[i].puzzlesSolved;
+
+        // Save the completion status of all five puzzles
+        for (int j = 0; j < 5; j++) {
+            file << " " << players[i].puzzleCompleted[j];
+        }
+
+        file << endl;
+    }
+
+    file.close();
+}
 
 
     // FUNCTION 7: GET USERNAME
@@ -1111,24 +1155,114 @@ void updateResults(int first, int second,
         cout << "\n================================\n";
     }
 
-    // FUNCTION 28: PUZZLE MODE
+// FUNCTION 28: PUZZLE MODE
 
-    void puzzleMode(int index) {
+void puzzleMode(int index) {
 
-        initializeBoard();
+    // Five different Tic Tac Toe puzzles
+    const char puzzles[5][3][3] = {
 
-        // Pre-filled puzzle
-        board[0][0] = 'X';
-        board[0][1] = 'O';
-        board[0][2] = 'X';
+        // PUZZLE 1
+        {
+            {'X', 'O', 'X'},
+            {'O', 'X', '6'},
+            {'O', '8', '9'}
+        },
 
-        board[1][0] = 'O';
-        board[1][1] = 'X';
+        // PUZZLE 2
+        {
+            {'X', 'X', '3'},
+            {'O', 'O', '6'},
+            {'7', '8', '9'}
+        },
 
-        board[2][0] = 'O';
+        // PUZZLE 3
+        {
+            {'O', 'O', 'X'},
+            {'4', 'X', '6'},
+            {'7', 'O', '9'}
+        },
+
+        // PUZZLE 4
+        {
+            {'O', 'X', 'O'},
+            {'4', 'X', 'O'},
+            {'7', '8', '9'}
+        },
+
+        // PUZZLE 5
+        {
+            {'O', 'O', '3'},
+            {'4', 'O', '6'},
+            {'X', 'X', '9'}
+        }
+    };
+
+    // Correct answers for the five puzzles
+    const int correctAnswers[5] = {
+        9, 3, 7, 8, 9
+    };
+
+    //function 28: puzzle mode
+    int choice;
+
+    while (true) {
+
+        system("cls");
 
         cout << "\n================================\n";
         cout << "          PUZZLE MODE";
+        cout << "\n================================\n";
+
+        cout << "\nSolve five different puzzles.";
+        cout << "\nEach puzzle rewards 15 XP only once.\n";
+
+        // Display all five puzzles
+        for (int i = 0; i < 5; i++) {
+
+            cout << "\nPuzzle " << i + 1 << " - ";
+
+            if (players[index].puzzleCompleted[i]) {
+                cout << "COMPLETED";
+            }
+            else {
+                cout << "AVAILABLE";
+            }
+        }
+
+        cout << "\n\n6. Return to Player Menu\n";
+
+        choice = readNumber("\nChoose a puzzle: ");
+
+        // Return to player menu
+        if (choice == 6) {
+            return;
+        }
+
+        // Validate puzzle selection
+        if (choice < 1 || choice > 5) {
+
+            cout << "\nInvalid choice! Choose between 1 and 6.\n";
+
+            continue;
+        }
+
+        // Convert selection into array index
+        int puzzleIndex = choice - 1;
+
+        // Prepare the selected puzzle
+        for (int i = 0; i < 3; i++) {
+
+            for (int j = 0; j < 3; j++) {
+
+                board[i][j] = puzzles[puzzleIndex][i][j];
+            }
+        }
+
+        system("cls");
+
+        cout << "\n================================\n";
+        cout << "          PUZZLE " << choice;
         cout << "\n================================\n";
 
         cout << "\nYour symbol is X.";
@@ -1140,33 +1274,62 @@ void updateResults(int first, int second,
 
         if (answer < 1 || answer > 9) {
 
-            cout << "\nInvalid position!\n";
-            return;
+            cout << "\nInvalid position! Choose between 1 and 9.\n";
+
+            continue;
         }
 
         int row = (answer - 1) / 3;
         int col = (answer - 1) % 3;
 
-        // The correct answer is position 9
-        if (answer == 9 && board[row][col] == '9') {
+        // Check whether the selected position is empty
+        if (!(board[row][col] >= '1' &&
+              board[row][col] <= '9')) {
 
-            cout << "\nCorrect! You solved the puzzle!\n";
+            cout << "\nThat position is already occupied!\n";
 
-            players[index].puzzlesSolved++;
-            players[index].xp += 15;
+            continue;
+        }
 
-            cout << "\nYou earned 15 XP!\n";
+        // Check the answer
+        if (answer == correctAnswers[puzzleIndex]) {
+
+            cout << "\nCorrect! You solved Puzzle "
+                 << choice << "!\n";
+
+            // Check whether this puzzle has already rewarded XP
+            if (!players[index].puzzleCompleted[puzzleIndex]) {
+
+                players[index].puzzleCompleted[puzzleIndex] = true;
+
+                players[index].puzzlesSolved++;
+
+                players[index].xp += 15;
+
+                cout << "\nCongratulations! You earned 15 XP!\n";
+
+                saveRecords();
+            }
+
+            else {
+
+                cout << "\nYou already completed this puzzle.\n";
+                cout << "You cannot earn XP from it again.\n";
+            }
         }
 
         else {
 
-            cout << "\nIncorrect! The correct answer was position 9.\n";
+            cout << "\nIncorrect answer! Try again another time.\n";
         }
 
-        saveRecords();
-
         displayLevel(players[index].xp);
+
+        cout << "\nPress ENTER to continue...";
+        cin.ignore(1000, '\n');
+        cin.get();
     }
+}
 
     // FUNCTION 29: PLAYER PROFILE MENU
 
