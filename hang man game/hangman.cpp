@@ -442,6 +442,7 @@ void displayHistory()
 void playGame()
 {
     cout << "\n\t\t HANGMAN GAME MODES \n";
+    cout << "\t_____________________________\n";
     cout << "1. Single Player (computer selects a word)\n";
     cout << "2. Player vs Player (Player 1 enters a word)\n";
 
