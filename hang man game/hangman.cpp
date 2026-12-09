@@ -1,8 +1,3 @@
-// Enhanced Hangman Game - C++17 (Windows / Visual Studio)
-// Keeps the original single-player, player-vs-player, timer, hints,
-// score history and difficulty features, and adds profiles, achievements,
-// leaderboard, combos, daily challenge, power-ups and tournaments.
-
 #include <iostream>
 #include <string>
 #include <vector>
