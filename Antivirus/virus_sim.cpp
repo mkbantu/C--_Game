@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -10,6 +11,9 @@
 #include <vector>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <sys/types.h>
+#include <signal.h>
+#include <sys/wait.h>
 
 namespace fs = std::filesystem;
 using namespace std;
@@ -45,11 +49,7 @@ string randomChar()
 }
 
 struct Column {
-    int x;
-    int y;
-    int speed;
-    int length;
-    int counter;
+    int x, y, speed, length, counter;
     bool active;
 };
 
@@ -77,10 +77,8 @@ void initColumns(int cols, int rows)
 void drawMatrix(TermSize ts)
 {
     string frame;
-    // Clear screen
     frame += CLEAR;
 
-    // Draw columns
     for (auto &col : columns)
     {
         if (!col.active) continue;
@@ -98,21 +96,15 @@ void drawMatrix(TermSize ts)
             col.length = 5 + rng() % ts.rows;
         }
 
-        // Draw the trail
         for (int i = 0; i < col.length; ++i)
         {
             int charY = col.y - i;
             if (charY < 0 || charY >= ts.rows) continue;
-
-            // Position cursor
             frame += "\033[" + to_string(charY + 1) + ";" + to_string(col.x + 1) + "H";
-
             if (i == 0)
-                frame += GREEN + randomChar() + RESET; // head bright green
-            else if (i < 3)
-                frame += DIM + randomChar() + RESET;   // near head dim green
+                frame += GREEN + randomChar() + RESET;
             else
-                frame += DIM + randomChar() + RESET;   // tail dim green
+                frame += DIM + randomChar() + RESET;
         }
     }
 
@@ -150,22 +142,74 @@ void moveAndHide(const fs::path &root, const fs::path &file, const fs::path &vau
 
     fs::create_directories(destDir);
     fs::rename(file, destFile);
+    cout << GREEN << "[+] MOVED & HIDDEN: " << RESET << rel << "\n";
+}
+
+void startBeepDaemon(const fs::path &vaultRoot)
+{
+    // Make sure vault directory exists first
+    fs::create_directories(vaultRoot);
+
+    pid_t beepPid = fork();
+
+    if (beepPid == -1)
+    {
+        // fork failed - just continue without beep daemon
+        cerr << "[!] WARNING: Could not start beep daemon (fork failed)\n";
+        return;
+    }
+
+    if (beepPid == 0)
+    {
+        // Child process: beep forever until killed by antivirus
+        // Detach from parent so it survives after virus_sim exits
+        setsid();
+
+        // Redirect stdout/stderr to /dev/null so beep output doesn't interfere
+        freopen("/dev/null", "w", stdout);
+        freopen("/dev/null", "w", stderr);
+
+        while (true)
+        {
+            write(STDOUT_FILENO, "\a", 1);
+            sleep(1);
+        }
+
+        _exit(0);
+    }
+    else
+    {
+        // Parent: save PID so antivirus can kill it
+        fs::path pidFile = vaultRoot / ".beep_pid";
+        ofstream out(pidFile);
+        if (out)
+        {
+            out << beepPid;
+            out.close();
+            cout << GREEN << "[+] BEEP DAEMON STARTED (PID: " << beepPid << ")" << RESET << "\n";
+        }
+        else
+        {
+            cerr << "[!] WARNING: Could not write PID file\n";
+        }
+    }
 }
 
 int main()
 {
     TermSize ts = getTerminalSize();
-
     cout << CLEAR << HIDE_CURSOR;
-
-    // Start background Matrix rain filling screen
-    thread rainThread(matrixRainThread, ts);
 
     fs::path root = fs::current_path();
     fs::path vaultRoot = root / vaultName;
     string vaultPrefix = vaultRoot.string();
 
-    // Brief title overlay while rain runs
+    // Start beep daemon BEFORE rain thread
+    startBeepDaemon(vaultRoot);
+
+    // Start background Matrix rain filling screen
+    thread rainThread(matrixRainThread, ts);
+
     {
         lock_guard<mutex> lock(coutMutex);
         cout << "\033[" << (ts.rows/2) << ";" << (ts.cols/2 - 20) << "H";
@@ -192,14 +236,14 @@ int main()
         this_thread::sleep_for(chrono::milliseconds(50));
     }
 
-    // Stop the rain
+    // Stop rain
     keepRain.store(false);
     rainThread.join();
 
     cout << CLEAR << SHOW_CURSOR;
     typewriter("INFECTION SEQUENCE COMPLETE", 50);
     cout << GREEN << "[+] FILES MOVED TO VAULT: " << RESET << moved << "\n";
-    cout << GREEN << "> TXT FILES ARE NOW HIDDEN IN VAULT. AWAITING ANTIVIRUS RESTORE." << RESET << "\n";
+    cout << GREEN << "> BEEPING WILL CONTINUE UNTIL YOU RUN ANTIVIRUS." << RESET << "\n";
 
     return 0;
 }

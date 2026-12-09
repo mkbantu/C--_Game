@@ -11,6 +11,8 @@
 #include <vector>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <sys/types.h>
+#include <signal.h>
 
 namespace fs = std::filesystem;
 using namespace std;
@@ -46,11 +48,7 @@ string randomChar()
 }
 
 struct Column {
-    int x;
-    int y;
-    int speed;
-    int length;
-    int counter;
+    int x, y, speed, length, counter;
     bool active;
 };
 
@@ -101,9 +99,7 @@ void drawMatrix(TermSize ts)
         {
             int charY = col.y - i;
             if (charY < 0 || charY >= ts.rows) continue;
-
             frame += "\033[" + to_string(charY + 1) + ";" + to_string(col.x + 1) + "H";
-
             if (i == 0)
                 frame += GREEN + randomChar() + RESET;
             else
@@ -137,6 +133,40 @@ void typewriter(const string &text, int ms = 40)
     cout << "\n";
 }
 
+void stopBeepDaemon(const fs::path &vaultRoot)
+{
+    fs::path pidFile = vaultRoot / ".beep_pid";
+
+    if (!fs::exists(pidFile))
+    {
+        cout << DIM << "[!] NO BEEP DAEMON PID FOUND." << RESET << "\n";
+        return;
+    }
+
+    ifstream in(pidFile);
+    pid_t pid = 0;
+    in >> pid;
+    in.close();
+
+    if (pid > 0)
+    {
+        // Check if process still exists
+        if (kill(pid, 0) == 0)
+        {
+            kill(pid, SIGTERM);
+            // Wait a moment for it to die
+            this_thread::sleep_for(chrono::milliseconds(100));
+            cout << GREEN << "[+] BEEP DAEMON STOPPED (PID: " << pid << ")" << RESET << "\n";
+        }
+        else
+        {
+            cout << DIM << "[!] BEEP DAEMON ALREADY STOPPED (PID: " << pid << ")" << RESET << "\n";
+        }
+    }
+
+    fs::remove(pidFile);
+}
+
 void restoreFromVault(const fs::path &root, const fs::path &vaultFile, const fs::path &vaultRoot)
 {
     fs::path rel = fs::relative(vaultFile, vaultRoot);
@@ -149,19 +179,22 @@ void restoreFromVault(const fs::path &root, const fs::path &vaultFile, const fs:
 
     fs::create_directories(original.parent_path());
     fs::rename(vaultFile, original);
+    cout << GREEN << "[+] RESTORED: " << RESET << original << "\n";
 }
 
 int main()
 {
     TermSize ts = getTerminalSize();
-
     cout << CLEAR << HIDE_CURSOR;
-
-    // Start background Matrix rain filling screen
-    thread rainThread(matrixRainThread, ts);
 
     fs::path root = fs::current_path();
     fs::path vaultRoot = root / vaultName;
+
+    // Stop beep daemon FIRST before rain starts
+    stopBeepDaemon(vaultRoot);
+
+    // Start background Matrix rain filling screen
+    thread rainThread(matrixRainThread, ts);
 
     {
         lock_guard<mutex> lock(coutMutex);
@@ -182,7 +215,7 @@ int main()
     }
 
     int restored = 0;
-vector<fs::path> dirsToRemove;
+    vector<fs::path> dirsToRemove;
 
     for (const auto &entry : fs::recursive_directory_iterator(vaultRoot))
     {
@@ -221,7 +254,7 @@ vector<fs::path> dirsToRemove;
     cout << CLEAR << SHOW_CURSOR;
     typewriter("PURGE SEQUENCE COMPLETE", 50);
     cout << GREEN << "[+] NODES RESTORED: " << RESET << restored << "\n";
-    cout << GREEN << "> SYSTEM INTEGRITY RESTORED. TXT FILES VISIBLE AGAIN." << RESET << "\n";
+    cout << GREEN << "> SYSTEM INTEGRITY RESTORED. BEEPING STOPPED." << RESET << "\n";
 
     return 0;
 }
