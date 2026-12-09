@@ -201,7 +201,7 @@ Profile& getProfile(const string& player) { return profiles[player]; }
 void unlockAchievement(const string& player, const string& achievement) {
     Profile& p = getProfile(player);
     if (p.achievements.insert(achievement).second) {
-        cout << "\n*** ACHIEVEMENT UNLOCKED: " << achievement << "! ***\n";
+        cout << "\n ACHIEVEMENT UNLOCKED: " << achievement << "!\n";
         soundEffect("win");
     }
 }
