@@ -1099,17 +1099,7 @@ void showOpeningScreen()
     if (width < 1)
         width = 1;
 
-    // ANSI color codes (work on Linux/macOS and on modern Windows terminals;
-    // clearScreen() enables virtual-terminal processing on Windows).
-    const string BOLD = "\033[1m";
-    const string RESET = "\033[0m";
-    const string CYAN = "\033[96m";
-    const string YELLOW = "\033[93m";
-    const string GREEN = "\033[92m";
-    const string WHITE = "\033[97m";
-
-    // Big, colorful title, stacked so it fits within the screen width.
-    cout << BOLD << CYAN;
+    // Big title (default color), stacked so it fits within the screen width.
     for (const char *word : {"LIBRARY", "MANAGEMENT", "SYSTEM"})
     {
         vector<string> rows = bigFontRows(string(word));
@@ -1134,28 +1124,43 @@ void showOpeningScreen()
             cout << centerText(word, width) << "\n";
         }
     }
-    cout << RESET << "\n";
+    cout << "\n";
 
-    cout << YELLOW << centerText("Welcome!", width) << RESET << "\n\n";
+    // ASCII book illustration (default color).
+    const vector<string> book = {
+        "       ___________",
+        "      /           \\",
+        "     |             |",
+        "     |   BOOK      |",
+        "     |             |",
+        "     |_____________|",
+        "     |_____________|",
+        "    /             /",
+        "   /_____________/"
+    };
+
+    for (const string &line : book)
+        cout << centerText(line, width) << "\n";
+    cout << "\n";
+
+    cout << centerText("Welcome!", width) << "\n\n";
 
     string border(width, '=');
-    cout << CYAN << border << RESET << "\n";
+    cout << border << "\n";
 
     if (size.height >= 11)
     {
-        cout << GREEN;
         cout << paddedLine("Books: add and list books", width) << "\n";
         cout << paddedLine("Patrons: register and view fees", width) << "\n";
         cout << paddedLine("Rentals: rent, return, and bookings", width) << "\n";
         cout << paddedLine("Sales: sell books and pay fees", width) << "\n";
         cout << paddedLine("Reports: history and revenue", width) << "\n";
-        cout << RESET;
     }
 
-    cout << CYAN << border << RESET << "\n";
+    cout << border << "\n";
 
     if (size.height >= 8)
-        cout << WHITE << centerText("Press Enter to continue...", width) << RESET << "\n";
+        cout << centerText("Press Enter to continue...", width) << "\n";
 
     cout << flush;
 }
@@ -1605,6 +1610,7 @@ void patronsMenu(Library &library)
         {
             cout << "Invalid option. Please choose 0, 1, 2, or 3.\n";
             waitForEnter();
+
         }
     }
 }
