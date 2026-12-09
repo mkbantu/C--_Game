@@ -369,6 +369,17 @@ public:
     // Print one transaction record for the transaction history.
     friend ostream &operator<<(ostream &os, const Transaction &transaction)
     {
+        if (transaction.activity_ == Activity::payment &&
+            transaction.book_.isbn().empty())
+        {
+            os << "Payment: fees for " << transaction.patron_.name()
+               << " [" << transaction.patron_.cardNumber() << "]"
+               << " on " << transaction.date_;
+            if (transaction.amount_ != 0)
+                os << ", amount " << transaction.amount_;
+            return os;
+        }
+
         os << activityName(transaction.activity_)
            << ": \"" << transaction.book_.title() << "\" (" << transaction.book_.isbn() << ")"
            << " by " << transaction.patron_.name()
@@ -845,6 +856,64 @@ public:
         return true;
     }
 
+    // Record a patron paying fees. The payment reduces what the patron
+    // owes and becomes collected library revenue.
+    bool payFees(const string &cardNumber, int amount, const Date &date)
+    {
+        int patronIndex = findPatron(cardNumber);
+        if (patronIndex == -1)
+        {
+            cout << "Error: patron with card " << cardNumber << " is not in the library.\n";
+            return false;
+        }
+
+        if (amount <= 0)
+        {
+            cout << "Error: payment amount must be greater than zero.\n";
+            return false;
+        }
+
+        if (!patrons_[patronIndex].owesFees())
+        {
+            cout << "Error: " << patrons_[patronIndex].name()
+                 << " owes no fees.\n";
+            return false;
+        }
+
+        if (amount > patrons_[patronIndex].owedFees())
+        {
+            cout << "Error: payment " << amount << " exceeds fees owed ("
+                 << patrons_[patronIndex].owedFees() << ").\n";
+            return false;
+        }
+
+        // Link the payment to the book from the patron's latest charged
+        // fee, when there is one. Otherwise the payment is account-level.
+        Book paymentBook;
+        for (size_t i = transactions_.size(); i > 0; i--)
+        {
+            const Transaction &transaction = transactions_[i - 1];
+            if (transaction.patron().cardNumber() == cardNumber &&
+                transaction.activity() == Activity::checkIn &&
+                transaction.amount() > 0)
+            {
+                paymentBook = transaction.book();
+                break;
+            }
+        }
+
+        patrons_[patronIndex].setFees(patrons_[patronIndex].owedFees() - amount);
+        totalRevenue_ += amount;
+
+        Transaction transaction(paymentBook, patrons_[patronIndex],
+                                Activity::payment, date, date, amount);
+        transactions_.push_back(transaction);
+
+        cout << "Paid: " << amount << " by " << patrons_[patronIndex].name()
+             << ". Fees remaining: " << patrons_[patronIndex].owedFees() << "\n";
+        return true;
+    }
+
     // Accessors so the rest of the program can display library state.
     const vector<Book> &books() const { return books_; }
     const vector<Patron> &patrons() const { return patrons_; }
@@ -1143,6 +1212,21 @@ int main()
          << library.books()[1].totalCopies() << "\n";
     cout << "Transactions stored: " << library.transactions().size() << "\n";
     cout << "Revenue collected: " << library.totalRevenue() << "\n";
+
+    cout << "\nPayment test:\n";
+    library.payFees("C003", 21, returnedOn);
+    library.payFees("C003", 1, returnedOn);
+    library.payFees("C004", 5, returnedOn);
+    library.payFees("C004", 6, returnedOn);
+    library.payFees("C004", 5, returnedOn);
+    library.payFees("C999", 1, returnedOn);
+
+    cout << "Transactions stored: " << library.transactions().size() << "\n";
+    cout << "Revenue collected: " << library.totalRevenue() << "\n";
+    cout << "Patrons who owe fees:";
+    for (const string &name : library.patronsWithFees())
+        cout << " " << name;
+    cout << "\n";
 
     return 0;
 }
