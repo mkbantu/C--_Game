@@ -11,7 +11,7 @@ const int MAX_PLAYERS = 100;
 // Maximum username length is 29 characters
 const int NAME_SIZE = 30;
 
-// This structure stores information about each player
+// This structure stores information about each players
 struct PlayerStats {
     char username[NAME_SIZE];
     int gamesPlayed;
@@ -907,7 +907,6 @@ void updateResults(int first, int second,
                         playerMove('O', players[second].username);
                     }
                 }
-
                 // Check whether the game has finished
                 result = checkWinner();
 
@@ -1522,7 +1521,7 @@ public:
             cout << "  |                                                          |\n";
             cout << "  |                  T I C   T A C   T O E                   |\n";
             cout << "  |                                                          |\n";
-            cout << "  |                       PLAYER ARENA                       |\n";
+            cout << "  |                           GAME                           |\n";
             cout << "  |                                                          |\n";
             cout << "  +----------------------------------------------------------+\n";
 

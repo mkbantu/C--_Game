@@ -7,3 +7,6 @@
 2026-12-09 21:32 | Player vs Player | bantu | 130 points | WIN
 2026-12-09 21:33 | Player vs Player | mk | 95 points | WIN
 2026-12-09 21:34 | Player vs Player | km | 95 points | WIN
+2026-12-10 21:48 | Single Player | JC | -20 points | LOSS
+2026-12-10 21:54 | Daily Challenge | MK | -30 points | LOSS
+2026-12-10 21:56 | Player vs Player | km | 55 points | WIN
